@@ -1,0 +1,94 @@
+{
+  "app": {
+    "name": "Release Assistant",
+    "tagline": "Local-first Android release checks and asset generation",
+    "version": "v0.1.0"
+  },
+  "nav": {
+    "home": "Workbench",
+    "health": "Release checks",
+    "fileInfo": "File info",
+    "packageParse": "Package parse",
+    "apkSignature": "APK signature",
+    "generate": "Generators",
+    "uuid": "UUID generator",
+    "password": "Password generator",
+    "images": "Image tools",
+    "resize": "Image resize",
+    "radius": "Image radius",
+    "icons": "Icon generator",
+    "settings": "Settings"
+  },
+  "actions": {
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "copy": "Copy",
+    "copied": "Copied",
+    "select": "Select",
+    "cancel": "Cancel",
+    "close": "Close",
+    "chooseDirectory": "Choose directory"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Manage language, appearance, and the default output location. Everything stays on this machine.",
+    "language": {
+      "label": "Interface language",
+      "description": "Follows the system language by default; unsupported languages fall back to English.",
+      "system": "Follow system",
+      "zhCN": "简体中文",
+      "enUS": "English"
+    },
+    "theme": {
+      "label": "Appearance",
+      "description": "When following the system, dark mode changes are applied automatically.",
+      "system": "Follow system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "output": {
+      "label": "Default output directory",
+      "description": "Used first when generating images or icon packs. Leave empty to ask every time.",
+      "placeholder": "e.g. /Users/you/Downloads/release",
+      "save": "Save output directory"
+    },
+    "privacy": {
+      "title": "Local-first",
+      "description": "No package uploads, no accounts, no telemetry. Settings are stored in the system config directory."
+    },
+    "saveError": "Save failed: {{message}}",
+    "loadError": "Could not load settings; defaults are in use."
+  },
+  "home": {
+    "title": "Release workbench",
+    "subtitle": "From APK checks to store assets — start with the steps that matter most.",
+    "start": "Start checks",
+    "cards": {
+      "health": {
+        "title": "Release checks",
+        "description": "Inspect package name, version, SDK, permissions, app name, icon, signature, and certificate fingerprints."
+      },
+      "images": {
+        "title": "Image tools",
+        "description": "Resize store screenshots and process rounded corners and transparency."
+      },
+      "icons": {
+        "title": "Icon generator",
+        "description": "Generate iOS and Android icon folders that import directly into your project."
+      },
+      "settings": {
+        "title": "Preferences",
+        "description": "Switch languages, choose an output directory, and keep all data local."
+      }
+    },
+    "notice": "MVP stage: APK parsing and signature verification are being rewritten. Until then, trust official tools such as apksigner."
+  },
+  "errors": {
+    "unknown": "Something went wrong",
+    "notTauri": "This feature is only available in the desktop app"
+  },
+  "footer": {
+    "local": "Runs locally · No account"
+  }
+}

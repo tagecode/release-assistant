@@ -1,0 +1,94 @@
+{
+  "app": {
+    "name": "应用发布助手",
+    "tagline": "本地优先的 Android 发布体检与素材生成工具",
+    "version": "v0.1.0"
+  },
+  "nav": {
+    "home": "工作台",
+    "health": "发布体检",
+    "fileInfo": "文件信息",
+    "packageParse": "包解析",
+    "apkSignature": "APK 签名",
+    "generate": "生成工具",
+    "uuid": "UUID 生成器",
+    "password": "密码生成器",
+    "images": "图片工具",
+    "resize": "图片尺寸",
+    "radius": "图片圆角",
+    "icons": "图标生成器",
+    "settings": "设置"
+  },
+  "actions": {
+    "save": "保存",
+    "saving": "保存中…",
+    "saved": "已保存",
+    "copy": "复制",
+    "copied": "已复制",
+    "select": "选择",
+    "cancel": "取消",
+    "close": "关闭",
+    "chooseDirectory": "选择目录"
+  },
+  "settings": {
+    "title": "设置",
+    "description": "管理语言、外观和默认输出位置。所有设置只保存在本机。",
+    "language": {
+      "label": "界面语言",
+      "description": "默认跟随系统语言；不支持的系统语言会回退到英文。",
+      "system": "跟随系统",
+      "zhCN": "简体中文",
+      "enUS": "English"
+    },
+    "theme": {
+      "label": "外观",
+      "description": "跟随系统时会自动响应系统的深色模式。",
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    },
+    "output": {
+      "label": "默认输出目录",
+      "description": "生成图片或图标包时优先使用该目录。留空则每次询问。",
+      "placeholder": "例如 /Users/you/Downloads/release",
+      "save": "保存输出目录"
+    },
+    "privacy": {
+      "title": "本地优先",
+      "description": "应用不上传安装包、不登录账号、不发送遥测数据。设置文件保存在系统配置目录中。"
+    },
+    "saveError": "保存失败：{{message}}",
+    "loadError": "读取设置失败，已使用默认值。"
+  },
+  "home": {
+    "title": "发布工作台",
+    "subtitle": "从 APK 体检到上架素材，先处理最关键的几步。",
+    "start": "开始体检",
+    "cards": {
+      "health": {
+        "title": "发布体检",
+        "description": "查看包名、版本、SDK、权限、应用名和图标，核对签名与证书指纹。"
+      },
+      "images": {
+        "title": "图片工具",
+        "description": "调整商店截图尺寸，批量处理圆角和透明背景。"
+      },
+      "icons": {
+        "title": "图标生成器",
+        "description": "生成 iOS 与 Android 可直接导入工程的图标目录。"
+      },
+      "settings": {
+        "title": "偏好设置",
+        "description": "切换中英文、设置输出目录，所有数据保存在本机。"
+      }
+    },
+    "notice": "MVP 阶段：APK 解析与签名校验正在重写，完成前请以 apksigner 等官方工具为准。"
+  },
+  "errors": {
+    "unknown": "发生未知错误",
+    "notTauri": "该功能需要在桌面应用中使用"
+  },
+  "footer": {
+    "local": "本地运行 · 无需账号"
+  }
+}

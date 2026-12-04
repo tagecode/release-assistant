@@ -1,16 +1,17 @@
-use std::path::Path;
-use std::io::{Read, Cursor};
+use image::{DynamicImage, GenericImageView, ImageFormat};
 use md5::Md5;
-use sha1::Sha1;
-use sha2::{Sha256, Digest};
+use rand::Rng;
+use rusty_axml;
 use serde::{Deserialize, Serialize};
+use sha1::Sha1;
+use sha2::{Digest, Sha256};
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+use tauri::Manager;
 use tokio::fs;
 use tokio::io::AsyncReadExt;
-use zip::ZipArchive;
-use rusty_axml;
-use image::{DynamicImage, GenericImageView, ImageFormat};
 use uuid::Uuid;
-use rand::Rng;
+use zip::ZipArchive;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FileInfo {
@@ -24,6 +25,51 @@ pub struct FileInfo {
     pub sha256: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppSettings {
+    pub language: String,
+    pub output_dir: String,
+    pub theme: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            language: "system".to_string(),
+            output_dir: String::new(),
+            theme: "system".to_string(),
+        }
+    }
+}
+
+fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("无法定位配置目录: {}", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建配置目录失败: {}", e))?;
+    Ok(dir.join("settings.json"))
+}
+
+#[tauri::command]
+fn load_settings(app: tauri::AppHandle) -> Result<AppSettings, String> {
+    let path = settings_file(&app)?;
+    if !path.exists() {
+        return Ok(AppSettings::default());
+    }
+    let raw = std::fs::read_to_string(&path).map_err(|e| format!("读取设置失败: {}", e))?;
+    serde_json::from_str(&raw).map_err(|e| format!("解析设置失败: {}", e))
+}
+
+#[tauri::command]
+fn save_settings(settings: AppSettings, app: tauri::AppHandle) -> Result<(), String> {
+    let path = settings_file(&app)?;
+    let raw =
+        serde_json::to_string_pretty(&settings).map_err(|e| format!("序列化设置失败: {}", e))?;
+    std::fs::write(&path, raw).map_err(|e| format!("保存设置失败: {}", e))
+}
+
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -33,61 +79,61 @@ fn greet(name: &str) -> String {
 #[tauri::command]
 async fn get_file_info(file_path: String) -> Result<FileInfo, String> {
     let path = Path::new(&file_path);
-    
+
     // 检查文件是否存在
     if !path.exists() {
         return Err("文件不存在".to_string());
     }
-    
+
     // 获取文件名
     let file_name = path
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("")
         .to_string();
-    
+
     // 获取文件扩展名
     let file_extension = path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_string();
-    
+
     // 获取文件大小
     let metadata = fs::metadata(&path).await.map_err(|e| e.to_string())?;
     let file_size = metadata.len();
     let file_size_readable = format_file_size(file_size);
-    
+
     // 使用分块读取计算哈希，避免大文件占用过多内存
     let mut file = fs::File::open(&path).await.map_err(|e| e.to_string())?;
-    
+
     // 初始化哈希器
     let mut hasher_md5 = Md5::new();
     let mut hasher_sha1 = Sha1::new();
     let mut hasher_sha256 = Sha256::new();
-    
+
     // 分块读取文件（每次读取 8MB）
     const CHUNK_SIZE: usize = 8 * 1024 * 1024;
     let mut buffer = vec![0u8; CHUNK_SIZE];
-    
+
     loop {
         let bytes_read = file.read(&mut buffer).await.map_err(|e| e.to_string())?;
         if bytes_read == 0 {
             break;
         }
-        
+
         // 更新所有哈希器
         let chunk = &buffer[..bytes_read];
         hasher_md5.update(chunk);
         hasher_sha1.update(chunk);
         hasher_sha256.update(chunk);
     }
-    
+
     // 完成哈希计算
     let md5 = hex::encode(hasher_md5.finalize());
     let sha1 = hex::encode(hasher_sha1.finalize());
     let sha256 = hex::encode(hasher_sha256.finalize());
-    
+
     Ok(FileInfo {
         file_name,
         file_extension,
@@ -104,7 +150,7 @@ fn format_file_size(size: u64) -> String {
     const KB: u64 = 1024;
     const MB: u64 = KB * 1024;
     const GB: u64 = MB * 1024;
-    
+
     if size >= GB {
         format!("{:.2} GB", size as f64 / GB as f64)
     } else if size >= MB {
@@ -132,17 +178,15 @@ pub struct PackageInfo {
     pub providers: Vec<String>,
     pub file_size: u64,
     pub file_size_readable: String,
-    pub icon_base64: Option<String>,  // Base64 编码的图标
+    pub icon_base64: Option<String>, // Base64 编码的图标
 }
 
 #[tauri::command]
 async fn parse_android_package(file_path: String) -> Result<PackageInfo, String> {
     // 在新线程中执行同步 ZIP 操作，避免阻塞异步运行时
-    tokio::task::spawn_blocking(move || {
-        parse_android_package_sync(&file_path)
-    })
-    .await
-    .map_err(|e| format!("任务执行失败: {}", e))?
+    tokio::task::spawn_blocking(move || parse_android_package_sync(&file_path))
+        .await
+        .map_err(|e| format!("任务执行失败: {}", e))?
 }
 
 fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
@@ -154,7 +198,8 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
     }
 
     // 获取文件扩展名，判断是否是 XAPK
-    let extension = path.extension()
+    let extension = path
+        .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_lowercase();
@@ -177,12 +222,14 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
     // 查找 AndroidManifest.xml
     let manifest_data = if let Ok(mut manifest_file) = archive.by_name("AndroidManifest.xml") {
         let mut buffer = Vec::new();
-        manifest_file.read_to_end(&mut buffer).map_err(|e| format!("读取 AndroidManifest.xml 失败: {}", e))?;
+        manifest_file
+            .read_to_end(&mut buffer)
+            .map_err(|e| format!("读取 AndroidManifest.xml 失败: {}", e))?;
         buffer
     } else {
         return Err("未找到 AndroidManifest.xml 文件".to_string());
     };
-    
+
     // 解析二进制 XML
     let cursor = Cursor::new(manifest_data);
     let axml = rusty_axml::parse_from_reader(cursor)
@@ -290,7 +337,7 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
     if compile_sdk_version.is_empty() {
         compile_sdk_version = "未指定".to_string();
     }
-    
+
     // 提取应用图标（传入文件路径以重新打开 ZIP）
     let icon_base64 = extract_app_icon(path);
 
@@ -314,8 +361,8 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
 
 // 解析 XAPK 文件
 fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
-    use std::io::Write;
     use std::env;
+    use std::io::Write;
 
     // 打开 XAPK 文件（ZIP 格式）
     let file = std::fs::File::open(xapk_path).map_err(|e| format!("无法打开 XAPK 文件: {}", e))?;
@@ -334,9 +381,9 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
 
     // 查找 APK 文件（按优先级）
     let apk_priority = [
-        "base.apk",                     // 最常见
-        "split_config.base.apk",        // 某些 XAPK 的命名
-        "master.apk",                   // 备选名称
+        "base.apk",              // 最常见
+        "split_config.base.apk", // 某些 XAPK 的命名
+        "master.apk",            // 备选名称
     ];
 
     let mut target_apk_name: Option<String> = None;
@@ -363,53 +410,62 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
     }
 
     let apk_name = target_apk_name.ok_or_else(|| {
-        format!("XAPK 文件中未找到任何 APK 文件。文件列表:\n{}",
-            xapk_files.iter()
+        format!(
+            "XAPK 文件中未找到任何 APK 文件。文件列表:\n{}",
+            xapk_files
+                .iter()
                 .take(30)
                 .enumerate()
                 .map(|(i, f)| format!("  {}. {}", i + 1, f))
                 .collect::<Vec<_>>()
-                .join("\n"))
+                .join("\n")
+        )
     })?;
 
     println!("\n  📦 准备解析: {}", apk_name);
 
     // 重新打开 XAPK 文件（因为之前已经遍历过文件列表）
-    let file = std::fs::File::open(xapk_path).map_err(|e| format!("无法重新打开 XAPK 文件: {}", e))?;
-    let mut xapk_archive = ZipArchive::new(file).map_err(|e| format!("无法重新解析 XAPK 文件: {}", e))?;
+    let file =
+        std::fs::File::open(xapk_path).map_err(|e| format!("无法重新打开 XAPK 文件: {}", e))?;
+    let mut xapk_archive =
+        ZipArchive::new(file).map_err(|e| format!("无法重新解析 XAPK 文件: {}", e))?;
 
-    let mut apk_file = xapk_archive.by_name(&apk_name)
+    let mut apk_file = xapk_archive
+        .by_name(&apk_name)
         .map_err(|e| format!("无法读取 {}: {}", apk_name, e))?;
 
     println!("  APK 大小: {} bytes", apk_file.size());
 
     // 创建临时目录
     let temp_dir = env::temp_dir();
-    let temp_apk_path = temp_dir.join(format!("release_assistant_xapk_{}_{}.apk",
+    let temp_apk_path = temp_dir.join(format!(
+        "release_assistant_xapk_{}_{}.apk",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_secs()));
+            .as_secs()
+    ));
 
     println!("  提取 APK 到临时文件: {:?}", temp_apk_path);
 
     // 提取 APK 到临时文件
-    let mut temp_file = std::fs::File::create(&temp_apk_path)
-        .map_err(|e| format!("无法创建临时文件: {}", e))?;
+    let mut temp_file =
+        std::fs::File::create(&temp_apk_path).map_err(|e| format!("无法创建临时文件: {}", e))?;
 
     let mut buffer = Vec::new();
-    apk_file.read_to_end(&mut buffer)
+    apk_file
+        .read_to_end(&mut buffer)
         .map_err(|e| format!("读取 APK 失败: {}", e))?;
 
-    temp_file.write_all(&buffer)
+    temp_file
+        .write_all(&buffer)
         .map_err(|e| format!("写入临时文件失败: {}", e))?;
 
     println!("  APK 提取完成，开始解析...");
 
     // 解析提取的 APK
-    let result = parse_android_package_sync(temp_apk_path.to_str()
-        .ok_or("临时文件路径无效")?);
+    let result = parse_android_package_sync(temp_apk_path.to_str().ok_or("临时文件路径无效")?);
 
     // 清理临时文件
     let _ = std::fs::remove_file(&temp_apk_path);
@@ -422,7 +478,7 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
 // 需要传入文件路径以重新打开 ZIP，避免读取冲突
 // 按分辨率从高到低查找 ic_launcher 开头的 PNG 图片
 fn extract_app_icon(file_path: &Path) -> Option<String> {
-    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
     // 重新打开 ZIP 文件以避免读取冲突
     let file = std::fs::File::open(file_path).ok()?;
@@ -478,7 +534,10 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
     }
 
     if !launcher_icons.is_empty() {
-        println!("\n  📝 找到 {} 个 ic_launcher 图标，尝试读取", launcher_icons.len());
+        println!(
+            "\n  📝 找到 {} 个 ic_launcher 图标，尝试读取",
+            launcher_icons.len()
+        );
 
         // 按路径长度排序，优先选择路径较短的（通常是高分辨率）
         launcher_icons.sort_by_key(|a| a.len());
@@ -516,19 +575,19 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
     // DPI 目录列表（从高到低分辨率）
     const DPI_DIRS: &[&str] = &[
-        "mipmap-xxxhdpi",   // 512dpi - 最高分辨率
+        "mipmap-xxxhdpi", // 512dpi - 最高分辨率
         "drawable-xxxhdpi",
-        "mipmap-xxhdpi",    // 480dpi
+        "mipmap-xxhdpi", // 480dpi
         "drawable-xxhdpi",
-        "mipmap-xhdpi",     // 320dpi
+        "mipmap-xhdpi", // 320dpi
         "drawable-xhdpi",
-        "mipmap-hdpi",      // 240dpi
+        "mipmap-hdpi", // 240dpi
         "drawable-hdpi",
-        "mipmap-mdpi",      // 160dpi
+        "mipmap-mdpi", // 160dpi
         "drawable-mdpi",
-        "mipmap-ldpi",      // 120dpi
+        "mipmap-ldpi", // 120dpi
         "drawable-ldpi",
-        "mipmap",           // 默认
+        "mipmap", // 默认
         "drawable",
     ];
 
@@ -579,7 +638,10 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
             let file_name = file_name.split('\\').last().unwrap_or(file_name);
 
             println!("     - 文件名: '{}'", file_name);
-            println!("     - 以 ic_launcher 开头: {}", file_name.to_lowercase().starts_with("ic_launcher"));
+            println!(
+                "     - 以 ic_launcher 开头: {}",
+                file_name.to_lowercase().starts_with("ic_launcher")
+            );
 
             // 检查文件名是否以 ic_launcher 开头（不区分大小写）
             if file_name.to_lowercase().starts_with("ic_launcher") {
@@ -590,7 +652,11 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
         // 如果当前 DPI 目录找到了图标，按文件名排序优先返回 ic_launcher.png
         if !icons_in_this_dpi.is_empty() {
-            println!("\n  📝 在 {} 目录找到 {} 个候选图标", dpi_dir, icons_in_this_dpi.len());
+            println!(
+                "\n  📝 在 {} 目录找到 {} 个候选图标",
+                dpi_dir,
+                icons_in_this_dpi.len()
+            );
 
             // 优先选择 ic_launcher.png，然后是 ic_launcher_round.png，最后是其他变体
             icons_in_this_dpi.sort_by(|a, b| {
@@ -606,10 +672,14 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
                 }
 
                 // ic_launcher_round.png 次优先
-                if a_lower.ends_with("ic_launcher_round.png") && !b_lower.ends_with("ic_launcher_round.png") {
+                if a_lower.ends_with("ic_launcher_round.png")
+                    && !b_lower.ends_with("ic_launcher_round.png")
+                {
                     return std::cmp::Ordering::Less;
                 }
-                if !a_lower.ends_with("ic_launcher_round.png") && b_lower.ends_with("ic_launcher_round.png") {
+                if !a_lower.ends_with("ic_launcher_round.png")
+                    && b_lower.ends_with("ic_launcher_round.png")
+                {
                     return std::cmp::Ordering::Greater;
                 }
 
@@ -662,8 +732,8 @@ async fn resize_image(
     output_format: String,
     quality: u8,
 ) -> Result<String, String> {
-    use image::{ImageFormat, DynamicImage, imageops::FilterType};
     use base64::Engine;
+    use image::{imageops::FilterType, DynamicImage, ImageFormat};
 
     // 解码 base64 图片
     let image_data = base64::engine::general_purpose::STANDARD
@@ -671,8 +741,7 @@ async fn resize_image(
         .map_err(|e| format!("Base64 解码失败: {}", e))?;
 
     // 加载图片
-    let img = image::load_from_memory(&image_data)
-        .map_err(|e| format!("图片加载失败: {}", e))?;
+    let img = image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
 
     // 获取原始尺寸
     let (orig_width, orig_height) = img.dimensions();
@@ -686,7 +755,8 @@ async fn resize_image(
             let new_width = (orig_width as f64 * ratio).round() as u32;
             let new_height = (orig_height as f64 * ratio).round() as u32;
 
-            let resized = image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
+            let resized =
+                image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
 
             // 创建目标尺寸的画布并居中放置 - 优化:使用 fill 代替循环
             let mut canvas = image::RgbaImage::new(target_width, target_height);
@@ -707,19 +777,27 @@ async fn resize_image(
             let new_width = (orig_width as f64 * ratio).round() as u32;
             let new_height = (orig_height as f64 * ratio).round() as u32;
 
-            let resized = image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
+            let resized =
+                image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
 
             // 裁剪到目标尺寸(居中裁剪)
             let offset_x = ((new_width - target_width) / 2) as u32;
             let offset_y = ((new_height - target_height) / 2) as u32;
 
             // 使用 view 替代 crop,然后 to_image
-            let cropped = resized.view(offset_x, offset_y, target_width, target_height).to_image();
+            let cropped = resized
+                .view(offset_x, offset_y, target_width, target_height)
+                .to_image();
             DynamicImage::ImageRgba8(cropped)
         }
         "stretch" => {
             // 拉伸模式:直接拉伸到目标尺寸
-            DynamicImage::ImageRgba8(image::imageops::resize(&img, target_width, target_height, FilterType::Lanczos3))
+            DynamicImage::ImageRgba8(image::imageops::resize(
+                &img,
+                target_width,
+                target_height,
+                FilterType::Lanczos3,
+            ))
         }
         _ => {
             return Err(format!("未知的调整模式: {}", mode));
@@ -735,9 +813,10 @@ async fn resize_image(
             let encoder = image::codecs::png::PngEncoder::new_with_quality(
                 &mut cursor,
                 image::codecs::png::CompressionType::Fast,
-                image::codecs::png::FilterType::Adaptive
+                image::codecs::png::FilterType::Adaptive,
             );
-            resized_img.write_with_encoder(encoder)
+            resized_img
+                .write_with_encoder(encoder)
                 .map_err(|e| format!("PNG 编码失败: {}", e))?;
             ImageFormat::Png
         }
@@ -752,15 +831,18 @@ async fn resize_image(
     if format == ImageFormat::Jpeg {
         let rgb_img = resized_img.to_rgb8();
         let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut cursor, quality);
-        encoder.encode(
-            &rgb_img,
-            resized_img.width(),
-            resized_img.height(),
-            image::ExtendedColorType::Rgb8,
-        ).map_err(|e| format!("图片编码失败: {}", e))?;
+        encoder
+            .encode(
+                &rgb_img,
+                resized_img.width(),
+                resized_img.height(),
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(|e| format!("图片编码失败: {}", e))?;
     } else if format != ImageFormat::Png {
         // 非PNG格式使用标准编码
-        resized_img.write_to(&mut cursor, format)
+        resized_img
+            .write_to(&mut cursor, format)
             .map_err(|e| format!("图片编码失败: {}", e))?;
     }
 
@@ -786,8 +868,7 @@ async fn add_image_radius(
         .map_err(|e| format!("Base64 解码失败: {}", e))?;
 
     // 加载图片
-    let img = image::load_from_memory(&image_data)
-        .map_err(|e| format!("图片加载失败: {}", e))?;
+    let img = image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
 
     // 获取图片尺寸
     let (width, height) = img.dimensions();
@@ -810,9 +891,10 @@ async fn add_image_radius(
         let encoder = image::codecs::png::PngEncoder::new_with_quality(
             &mut cursor,
             image::codecs::png::CompressionType::Fast,
-            image::codecs::png::FilterType::Adaptive
+            image::codecs::png::FilterType::Adaptive,
         );
-        rounded_img.write_with_encoder(encoder)
+        rounded_img
+            .write_with_encoder(encoder)
             .map_err(|e| format!("PNG 编码失败: {}", e))?;
         ImageFormat::Png
     } else if output_format == "image/jpeg" || output_format == "jpg" || output_format == "jpeg" {
@@ -826,7 +908,8 @@ async fn add_image_radius(
     // 对于非 PNG 格式，使用标准编码
     if format != ImageFormat::Png {
         let mut cursor = std::io::Cursor::new(&mut buffer);
-        rounded_img.write_to(&mut cursor, format)
+        rounded_img
+            .write_to(&mut cursor, format)
             .map_err(|e| format!("图片编码失败: {}", e))?;
     }
 
@@ -947,8 +1030,8 @@ async fn generate_app_icons(
         .map_err(|e| format!("Base64 解码失败: {}", e))?;
 
     // 加载原始图片
-    let source_img = image::load_from_memory(&image_data)
-        .map_err(|e| format!("图片加载失败: {}", e))?;
+    let source_img =
+        image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
 
     let mut results = Vec::new();
 
@@ -990,12 +1073,14 @@ async fn generate_app_icons(
             let encoder = image::codecs::png::PngEncoder::new_with_quality(
                 &mut cursor,
                 image::codecs::png::CompressionType::Fast,
-                image::codecs::png::FilterType::Adaptive
+                image::codecs::png::FilterType::Adaptive,
             );
-            rounded.write_with_encoder(encoder)
+            rounded
+                .write_with_encoder(encoder)
                 .map_err(|e| format!("PNG 编码失败: {}", e))?;
             image::ImageFormat::Png
-        } else if output_format == "image/jpeg" || output_format == "jpg" || output_format == "jpeg" {
+        } else if output_format == "image/jpeg" || output_format == "jpg" || output_format == "jpeg"
+        {
             image::ImageFormat::Jpeg
         } else if output_format == "image/webp" || output_format == "webp" {
             image::ImageFormat::WebP
@@ -1006,7 +1091,8 @@ async fn generate_app_icons(
         // 非PNG格式使用标准编码
         if format != image::ImageFormat::Png {
             let mut cursor = std::io::Cursor::new(&mut buffer);
-            rounded.write_to(&mut cursor, format)
+            rounded
+                .write_to(&mut cursor, format)
                 .map_err(|e| format!("图片编码失败: {}", e))?;
         }
 
@@ -1102,10 +1188,7 @@ pub struct PasswordOptions {
 
 /// 生成密码
 #[tauri::command]
-fn generate_passwords(
-    options: PasswordOptions,
-    count: u32,
-) -> Result<Vec<String>, String> {
+fn generate_passwords(options: PasswordOptions, count: u32) -> Result<Vec<String>, String> {
     let uppercase_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let lowercase_chars = "abcdefghijklmnopqrstuvwxyz";
     let number_chars = "0123456789";
@@ -1119,7 +1202,7 @@ fn generate_passwords(
         let chars = if options.exclude_ambiguous {
             uppercase_chars.replace(|c| ambiguous_chars.contains(c), "")
         } else {
-          uppercase_chars.to_string()
+            uppercase_chars.to_string()
         };
         charset.push_str(&chars);
         if !chars.is_empty() {
@@ -1131,7 +1214,7 @@ fn generate_passwords(
         let chars = if options.exclude_ambiguous {
             lowercase_chars.replace(|c| ambiguous_chars.contains(c), "")
         } else {
-          lowercase_chars.to_string()
+            lowercase_chars.to_string()
         };
         charset.push_str(&chars);
         if !chars.is_empty() {
@@ -1143,7 +1226,7 @@ fn generate_passwords(
         let chars = if options.exclude_ambiguous {
             number_chars.replace(|c| ambiguous_chars.contains(c), "")
         } else {
-          number_chars.to_string()
+            number_chars.to_string()
         };
         charset.push_str(&chars);
         if !chars.is_empty() {
@@ -1155,7 +1238,7 @@ fn generate_passwords(
         let chars = if options.exclude_ambiguous {
             symbol_chars.replace(|c| ambiguous_chars.contains(c), "")
         } else {
-          symbol_chars.to_string()
+            symbol_chars.to_string()
         };
         charset.push_str(&chars);
         if !chars.is_empty() {
@@ -1231,8 +1314,8 @@ pub struct ApkSignatureResult {
 /// 验证 APK 签名
 #[tauri::command]
 async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, String> {
-    use std::path::Path;
     use std::fs;
+    use std::path::Path;
 
     let path = Path::new(&apk_path);
 
@@ -1247,8 +1330,7 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
     }
 
     // 获取文件大小
-    let metadata = fs::metadata(&path)
-        .map_err(|e| format!("无法读取文件信息: {}", e))?;
+    let metadata = fs::metadata(&path).map_err(|e| format!("无法读取文件信息: {}", e))?;
     let file_size = metadata.len();
     let file_size_readable = if file_size < 1024 {
         format!("{} B", file_size)
@@ -1258,20 +1340,20 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
         format!("{:.2} MB", file_size as f64 / (1024.0 * 1024.0))
     };
 
-    let file_name = path.file_name()
+    let file_name = path
+        .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("unknown.apk")
         .to_string();
 
     // 打开 APK 文件(ZIP 格式)
-    let file = std::fs::File::open(&path)
-        .map_err(|e| format!("无法打开 APK 文件: {}", e))?;
-    let mut archive = ZipArchive::new(file)
-        .map_err(|e| format!("无法解析 APK 文件: {}", e))?;
+    let file = std::fs::File::open(&path).map_err(|e| format!("无法打开 APK 文件: {}", e))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("无法解析 APK 文件: {}", e))?;
 
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
-    let mut signatures: std::collections::HashMap<String, SignatureInfo> = std::collections::HashMap::new();
+    let mut signatures: std::collections::HashMap<String, SignatureInfo> =
+        std::collections::HashMap::new();
 
     // 检查 v1 签名 (JAR 签名)
     let v1_files = [
@@ -1304,7 +1386,9 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
                 }
             }
         }
-        if v1_present { break; }
+        if v1_present {
+            break;
+        }
     }
 
     let v1_info = SignatureInfo {
@@ -1324,9 +1408,9 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
     }
 
     // 检查 v2 签名 (APK Signature Scheme v2)
-    let v2_block_found = archive.by_name("META-INF/MANIFEST.MF").is_ok() ||
-                        archive.by_name("META-INF/SIGNATURE.RSA").is_ok() ||
-                        archive.by_name("META-INF/SIGNATURE.SF").is_ok();
+    let v2_block_found = archive.by_name("META-INF/MANIFEST.MF").is_ok()
+        || archive.by_name("META-INF/SIGNATURE.RSA").is_ok()
+        || archive.by_name("META-INF/SIGNATURE.SF").is_ok();
 
     // v2 签名在 APK 的签名块中,这里做简化检测
     let v2_present = v2_block_found || archive.by_name("AndroidManifest.xml").is_ok();
@@ -1422,7 +1506,8 @@ async fn set_store(key: String, value: String, store: State<'_, Store>) -> Resul
 #[tauri::command]
 async fn get_store(key: String, store: State<'_, Store>) -> Result<String, String> {
     let store = store.lock().map_err(|e| format!("存储锁定失败: {}", e))?;
-    store.get(&key)
+    store
+        .get(&key)
         .cloned()
         .ok_or_else(|| "键不存在".to_string())
 }
@@ -1464,7 +1549,9 @@ pub fn run() {
             set_store,
             get_store,
             delete_store,
-            clear_store
+            clear_store,
+            load_settings,
+            save_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

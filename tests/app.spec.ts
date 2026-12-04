@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+test("shows the local-first workbench without an account", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", { name: "Release workbench" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "File info" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Release checks" }).click();
+  await expect(page.getByRole("link", { name: "File info" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "APK signature" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+});
+
+test("switches language and keeps it after reload", async ({ page }) => {
+  await page.goto("/settings");
+
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByLabel("Interface language").selectOption("zh-CN");
+
+  await expect(page.getByRole("heading", { name: "设置" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "设置" })).toBeVisible();
+});
+
+test("applies the dark theme immediately", async ({ page }) => {
+  await page.goto("/settings");
+
+  await page.getByLabel("Appearance").selectOption("dark");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+});
