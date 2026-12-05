@@ -11,7 +11,7 @@ use tauri::{Emitter, Manager};
 use uuid::Uuid;
 use zip::ZipArchive;
 
-mod apk;
+pub mod apk;
 mod images;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -382,6 +382,29 @@ fn non_empty(value: String) -> String {
 }
 
 // 解析 XAPK 文件
+/// Machine-readable APK report used by the release regression harness.
+/// This is intentionally not a Tauri command; it must not ship UI behavior.
+#[doc(hidden)]
+pub fn inspect_apk_report(file_path: &str) -> Result<serde_json::Value, String> {
+    let info = parse_android_package_sync(file_path)?;
+    let signature = apk::signature::verify(Path::new(file_path));
+    let mut package = serde_json::to_value(&info).map_err(|e| format!("REPORT_SERIALIZE: {e}"))?;
+    if let Some(object) = package.as_object_mut() {
+        object.remove("icon_base64");
+    }
+    Ok(match signature {
+        Ok(report) => serde_json::json!({
+            "package": package,
+            "signature": report,
+        }),
+        Err(error) => serde_json::json!({
+            "package": package,
+            "signature": null,
+            "signature_error": error,
+        }),
+    })
+}
+
 fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
     use std::env;
     use std::io::Write;
@@ -390,14 +413,14 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
     let file = std::fs::File::open(xapk_path).map_err(|e| format!("无法打开 XAPK 文件: {}", e))?;
     let xapk_archive = ZipArchive::new(file).map_err(|e| format!("无法解析 XAPK 文件: {}", e))?;
 
-    println!("  XAPK 文件包含 {} 个文件", xapk_archive.len());
+    eprintln!("  XAPK 文件包含 {} 个文件", xapk_archive.len());
 
     // 首先列出 XAPK 中的所有文件
-    println!("\n  📋 XAPK 文件列表:");
+    eprintln!("\n  📋 XAPK 文件列表:");
     let xapk_files: Vec<String> = xapk_archive.file_names().map(|s| s.to_string()).collect();
     for (index, filename) in xapk_files.iter().enumerate() {
         if index < 20 || filename.ends_with(".apk") || filename.ends_with(".json") {
-            println!("    {}: {}", index + 1, filename);
+            eprintln!("    {}: {}", index + 1, filename);
         }
     }
 
@@ -414,18 +437,18 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
     for priority_name in &apk_priority {
         if xapk_files.iter().any(|f| f == priority_name) {
             target_apk_name = Some(priority_name.to_string());
-            println!("\n  ✅ 找到优先级 APK: {}", priority_name);
+            eprintln!("\n  ✅ 找到优先级 APK: {}", priority_name);
             break;
         }
     }
 
     // 如果没找到，查找任意 .apk 文件
     if target_apk_name.is_none() {
-        println!("\n  🔍 查找任意 APK 文件...");
+        eprintln!("\n  🔍 查找任意 APK 文件...");
         for filename in &xapk_files {
             if filename.to_lowercase().ends_with(".apk") {
                 target_apk_name = Some(filename.clone());
-                println!("  ✅ 找到 APK: {}", filename);
+                eprintln!("  ✅ 找到 APK: {}", filename);
                 break;
             }
         }
@@ -444,7 +467,7 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
         )
     })?;
 
-    println!("\n  📦 准备解析: {}", apk_name);
+    eprintln!("\n  📦 准备解析: {}", apk_name);
 
     // 重新打开 XAPK 文件（因为之前已经遍历过文件列表）
     let file =
@@ -456,7 +479,7 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
         .by_name(&apk_name)
         .map_err(|e| format!("无法读取 {}: {}", apk_name, e))?;
 
-    println!("  APK 大小: {} bytes", apk_file.size());
+    eprintln!("  APK 大小: {} bytes", apk_file.size());
 
     // 创建临时目录
     let temp_dir = env::temp_dir();
@@ -469,7 +492,7 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
             .as_secs()
     ));
 
-    println!("  提取 APK 到临时文件: {:?}", temp_apk_path);
+    eprintln!("  提取 APK 到临时文件: {:?}", temp_apk_path);
 
     // 提取 APK 到临时文件
     let mut temp_file =
@@ -484,14 +507,14 @@ fn parse_xapk_file(xapk_path: &Path) -> Result<PackageInfo, String> {
         .write_all(&buffer)
         .map_err(|e| format!("写入临时文件失败: {}", e))?;
 
-    println!("  APK 提取完成，开始解析...");
+    eprintln!("  APK 提取完成，开始解析...");
 
     // 解析提取的 APK
     let result = parse_android_package_sync(temp_apk_path.to_str().ok_or("临时文件路径无效")?);
 
     // 清理临时文件
     let _ = std::fs::remove_file(&temp_apk_path);
-    println!("  ✅ 临时文件已清理");
+    eprintln!("  ✅ 临时文件已清理");
 
     result
 }
@@ -506,24 +529,24 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
     let file = std::fs::File::open(file_path).ok()?;
     let mut archive = ZipArchive::new(file).ok()?;
 
-    println!("🔍 开始提取应用图标...");
-    println!("📁 APK 文件路径: {:?}", file_path);
+    eprintln!("🔍 开始提取应用图标...");
+    eprintln!("📁 APK 文件路径: {:?}", file_path);
 
     // 首先列出 ZIP 中所有文件，帮助调试
-    println!("\n📋 ZIP 中的所有文件 (前 100 个):");
+    eprintln!("\n📋 ZIP 中的所有文件 (前 100 个):");
     let zip_names: Vec<String> = archive.file_names().map(|s| s.to_string()).collect();
-    println!("  总文件数: {}", zip_names.len());
+    eprintln!("  总文件数: {}", zip_names.len());
 
     for (index, zip_path) in zip_names.iter().take(100).enumerate() {
-        println!("  {}: {}", index + 1, zip_path);
+        eprintln!("  {}: {}", index + 1, zip_path);
     }
 
     if zip_names.len() > 100 {
-        println!("  ... (还有 {} 个文件)", zip_names.len() - 100);
+        eprintln!("  ... (还有 {} 个文件)", zip_names.len() - 100);
     }
 
     // 查找包含 'mipmap' 或 'drawable' 且以 .png 结尾的文件
-    println!("\n🎨 所有 PNG 图片文件:");
+    eprintln!("\n🎨 所有 PNG 图片文件:");
     let mut png_files = Vec::new();
     for zip_path in &zip_names {
         if zip_path.to_lowercase().ends_with(".png") {
@@ -532,15 +555,15 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
     }
 
     if png_files.is_empty() {
-        println!("  ⚠️  未找到任何 PNG 文件");
+        eprintln!("  ⚠️  未找到任何 PNG 文件");
     } else {
         for (index, png_file) in png_files.iter().enumerate() {
-            println!("  {}: {}", index + 1, png_file);
+            eprintln!("  {}: {}", index + 1, png_file);
         }
     }
 
     // 首先尝试从所有 PNG 文件中查找 ic_launcher 开头的图标
-    println!("\n🔍 在所有 PNG 文件中查找 ic_launcher 开头的图标:");
+    eprintln!("\n🔍 在所有 PNG 文件中查找 ic_launcher 开头的图标:");
     let mut launcher_icons: Vec<String> = Vec::new();
 
     for png_file in &png_files {
@@ -550,13 +573,13 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
         // 检查文件名是否以 ic_launcher 开头（不区分大小写）
         if file_name.to_lowercase().starts_with("ic_launcher") {
-            println!("  ✅ 找到: {}", png_file);
+            eprintln!("  ✅ 找到: {}", png_file);
             launcher_icons.push(png_file.clone());
         }
     }
 
     if !launcher_icons.is_empty() {
-        println!(
+        eprintln!(
             "\n  📝 找到 {} 个 ic_launcher 图标，尝试读取",
             launcher_icons.len()
         );
@@ -566,26 +589,26 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
         // 尝试读取第一个图标
         for icon_path in &launcher_icons {
-            println!("  📖 尝试读取: {}", icon_path);
+            eprintln!("  📖 尝试读取: {}", icon_path);
 
             match archive.by_name(icon_path) {
                 Ok(mut icon_file) => {
                     let mut icon_data = Vec::new();
                     match icon_file.read_to_end(&mut icon_data) {
                         Ok(size) => {
-                            println!("  ✅ 成功读取图标: {} (大小: {} bytes)", icon_path, size);
+                            eprintln!("  ✅ 成功读取图标: {} (大小: {} bytes)", icon_path, size);
                             let base64_icon = BASE64.encode(&icon_data);
-                            println!("  🎯 图标 Base64 编码完成，长度: {}", base64_icon.len());
+                            eprintln!("  🎯 图标 Base64 编码完成，长度: {}", base64_icon.len());
                             return Some(format!("data:image/png;base64,{}", base64_icon));
                         }
                         Err(e) => {
-                            println!("  ❌ 读取文件内容失败: {}", e);
+                            eprintln!("  ❌ 读取文件内容失败: {}", e);
                             continue;
                         }
                     }
                 }
                 Err(e) => {
-                    println!("  ❌ 无法打开文件: {}", e);
+                    eprintln!("  ❌ 无法打开文件: {}", e);
                     continue;
                 }
             }
@@ -593,7 +616,7 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
     }
 
     // 如果没找到 ic_launcher，回退到原来的 DPI 目录查找方式
-    println!("\n🔍 回退到 DPI 目录查找方式...");
+    eprintln!("\n🔍 回退到 DPI 目录查找方式...");
 
     // DPI 目录列表（从高到低分辨率）
     const DPI_DIRS: &[&str] = &[
@@ -615,7 +638,7 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
     // 按分辨率从高到低依次查找
     for dpi_dir in DPI_DIRS {
-        println!("\n🔎 检查目录: {}", dpi_dir);
+        eprintln!("\n🔎 检查目录: {}", dpi_dir);
 
         // 查找当前 DPI 目录下所有以 ic_launcher 开头的 PNG 文件
         let mut icons_in_this_dpi: Vec<String> = Vec::new();
@@ -637,13 +660,13 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
             // 如果路径包含 DPI 目录，输出详细信息
             if zip_path.contains(dpi_dir) {
-                println!("  📌 检查文件: {}", zip_path);
-                println!("     - 包含 '{}': {}", dpi_dir, zip_path.contains(dpi_dir));
-                println!("     - 匹配模式1 '{}': {}", path_pattern1, match1);
-                println!("     - 匹配模式2 '{}': {}", path_pattern2, match2);
-                println!("     - 匹配模式3 '{}': {}", path_pattern3, match3);
-                println!("     - 匹配模式4 '{}': {}", path_pattern4, match4);
-                println!("     - is PNG: {}", lower_path.ends_with(".png"));
+                eprintln!("  📌 检查文件: {}", zip_path);
+                eprintln!("     - 包含 '{}': {}", dpi_dir, zip_path.contains(dpi_dir));
+                eprintln!("     - 匹配模式1 '{}': {}", path_pattern1, match1);
+                eprintln!("     - 匹配模式2 '{}': {}", path_pattern2, match2);
+                eprintln!("     - 匹配模式3 '{}': {}", path_pattern3, match3);
+                eprintln!("     - 匹配模式4 '{}': {}", path_pattern4, match4);
+                eprintln!("     - is PNG: {}", lower_path.ends_with(".png"));
             }
 
             if !has_dpi_dir {
@@ -659,22 +682,22 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
             let file_name = zip_path.split('/').next_back().unwrap_or("");
             let file_name = file_name.split('\\').next_back().unwrap_or(file_name);
 
-            println!("     - 文件名: '{}'", file_name);
-            println!(
+            eprintln!("     - 文件名: '{}'", file_name);
+            eprintln!(
                 "     - 以 ic_launcher 开头: {}",
                 file_name.to_lowercase().starts_with("ic_launcher")
             );
 
             // 检查文件名是否以 ic_launcher 开头（不区分大小写）
             if file_name.to_lowercase().starts_with("ic_launcher") {
-                println!("  ✅ 找到候选图标: {}", zip_path);
+                eprintln!("  ✅ 找到候选图标: {}", zip_path);
                 icons_in_this_dpi.push(zip_path.clone());
             }
         }
 
         // 如果当前 DPI 目录找到了图标，按文件名排序优先返回 ic_launcher.png
         if !icons_in_this_dpi.is_empty() {
-            println!(
+            eprintln!(
                 "\n  📝 在 {} 目录找到 {} 个候选图标",
                 dpi_dir,
                 icons_in_this_dpi.len()
@@ -711,26 +734,26 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
             // 尝试读取优先级最高的图标
             for zip_path in &icons_in_this_dpi {
-                println!("  📖 尝试读取: {}", zip_path);
+                eprintln!("  📖 尝试读取: {}", zip_path);
 
                 match archive.by_name(zip_path) {
                     Ok(mut icon_file) => {
                         let mut icon_data = Vec::new();
                         match icon_file.read_to_end(&mut icon_data) {
                             Ok(size) => {
-                                println!("  ✅ 成功读取图标: {} (大小: {} bytes)", zip_path, size);
+                                eprintln!("  ✅ 成功读取图标: {} (大小: {} bytes)", zip_path, size);
                                 let base64_icon = BASE64.encode(&icon_data);
-                                println!("  🎯 图标 Base64 编码完成，长度: {}", base64_icon.len());
+                                eprintln!("  🎯 图标 Base64 编码完成，长度: {}", base64_icon.len());
                                 return Some(format!("data:image/png;base64,{}", base64_icon));
                             }
                             Err(e) => {
-                                println!("  ❌ 读取文件内容失败: {}", e);
+                                eprintln!("  ❌ 读取文件内容失败: {}", e);
                                 continue;
                             }
                         }
                     }
                     Err(e) => {
-                        println!("  ❌ 无法打开文件: {}", e);
+                        eprintln!("  ❌ 无法打开文件: {}", e);
                         continue;
                     }
                 }
@@ -738,7 +761,7 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
         }
     }
 
-    println!("\n❌ 未找到任何 ic_launcher 开头的 PNG 图标");
+    eprintln!("\n❌ 未找到任何 ic_launcher 开头的 PNG 图标");
     None
 }
 
@@ -1179,7 +1202,7 @@ mod hash_tests {
         let started = std::time::Instant::now();
         let info = hash_file_info(path.to_str().unwrap(), "", &cancelled, |_, _| {}).unwrap();
         let elapsed = started.elapsed();
-        println!("100MB hash took {:?}", elapsed);
+        eprintln!("100MB hash took {:?}", elapsed);
         assert_eq!(info.file_size, 13 * 8 * 1024 * 1024);
         assert!(elapsed.as_secs_f64() < 5.0, "hash too slow: {elapsed:?}");
         std::fs::remove_file(path).ok();

@@ -90,11 +90,17 @@ pub fn parse(data: &[u8]) -> Result<ManifestInfo, String> {
     }
 
     let mut permissions = Vec::new();
-    for permission in rusty_axml::get_requested_permissions(&axml) {
-        if !permission.is_empty() && !permissions.contains(&permission) {
-            permissions.push(permission);
+    for tag in ["uses-permission", "uses-permission-sdk-23"] {
+        for node in rusty_axml::find_nodes_by_type(&axml, tag) {
+            let element = node.borrow();
+            if let Some(permission) = element.get_name() {
+                if !permission.is_empty() && !permissions.contains(&permission.to_string()) {
+                    permissions.push(permission.to_string());
+                }
+            }
         }
     }
+    add_implied_permissions(&mut permissions);
 
     Ok(ManifestInfo {
         package_name,
@@ -181,6 +187,19 @@ fn label_value(raw: &str) -> Option<String> {
         None
     } else {
         Some(cleaned)
+    }
+}
+
+/// Android grants READ_EXTERNAL_STORAGE implicitly when an app requests
+/// WRITE_EXTERNAL_STORAGE. `aapt2 dump badging` reports it as an implied
+/// permission, so keep the displayed set aligned with the platform.
+fn add_implied_permissions(permissions: &mut Vec<String>) {
+    const WRITE: &str = "android.permission.WRITE_EXTERNAL_STORAGE";
+    const READ: &str = "android.permission.READ_EXTERNAL_STORAGE";
+    if permissions.iter().any(|permission| permission == WRITE)
+        && !permissions.iter().any(|permission| permission == READ)
+    {
+        permissions.push(READ.to_string());
     }
 }
 
@@ -305,6 +324,17 @@ mod tests {
         assert_eq!(groups[1].level, "special");
         assert_eq!(groups[2].level, "normal");
         assert_eq!(groups[2].permissions, vec!["android.permission.INTERNET"]);
+    }
+
+    #[test]
+    fn adds_implied_storage_permission() {
+        let mut permissions = vec!["android.permission.WRITE_EXTERNAL_STORAGE".to_string()];
+        add_implied_permissions(&mut permissions);
+        assert!(permissions.contains(&"android.permission.READ_EXTERNAL_STORAGE".to_string()));
+
+        let mut read_only = vec!["android.permission.READ_EXTERNAL_STORAGE".to_string()];
+        add_implied_permissions(&mut read_only);
+        assert_eq!(read_only.len(), 1);
     }
 
     #[test]

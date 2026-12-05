@@ -71,6 +71,17 @@ cargo test --release --lib hash_tests::hashes_100mb_under_5s -- --ignored --noca
 
 `make-fixtures.sh` 使用 `aapt2` 打包、`apksigner` 生成 v2/v3、未签名、篡改、截断和 adaptive-icon 样例；`verify-fixtures.sh` 用 `aapt2 dump badging` 与 `apksigner verify` 核对。CI 的 `oracle` job 会安装 build-tools 并执行同一脚本。
 
+## 真实 APK 回归
+
+本机准备 20 个 APK（建议 18 个 F-Droid 包 + 2 个国内应用包），然后运行：
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+./scripts/regression-apks.py /path/to/apk-dir --min-samples 20
+```
+
+脚本会构建 `inspect_apk` example，并逐包对比 `aapt2 dump badging` 与 `apksigner verify --print-certs` 的包名、版本、SDK、应用名、权限、架构、签名方案和证书指纹。2026-12-06 的样本结果为 20/20 零差异；样本因体积和许可证不提交。
+
 ## 打包
 
 ```bash
@@ -98,7 +109,7 @@ CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Wi
 - 后端错误字符串仍为中文，前端错误码本地化在 W6/W7 收口
 - Linux 仅 CI 编译，未做真机冒烟
 - 未在 Xcode / Android Studio 样例工程中做图标包导入验收
-- 20 个真实 APK 回归矩阵和两平台手工验收仍待发布前完成
+- Windows 安装包冒烟、两平台手工验收、图标包实机导入仍待发布前完成
 
 ## 目录
 
