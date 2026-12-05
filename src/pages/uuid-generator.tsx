@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,7 @@ interface UuidResult {
 }
 
 export function UuidGeneratorPage() {
+  const { t } = useTranslation();
   const [count, setCount] = useState([1]);
   const [version, setVersion] = useState<UuidVersion>("v4");
   const [uppercase, setUppercase] = useState(false);
@@ -39,7 +41,7 @@ export function UuidGeneratorPage() {
 
       setResults(formatted);
     } catch (error) {
-      console.error("生成失败:", error);
+      console.error(t("pages.uuid.generateFailed"), error);
     } finally {
       setIsGenerating(false);
     }
@@ -51,7 +53,7 @@ export function UuidGeneratorPage() {
       setCopiedIndex(index);
       setTimeout(() => setCopiedIndex(null), 2000);
     } catch (error) {
-      console.error("复制失败:", error);
+      console.error(t("pages.uuid.copyFailed"), error);
     }
   };
 
@@ -59,9 +61,9 @@ export function UuidGeneratorPage() {
     const allUuids = results.map((r) => r.uuid).join("\n");
     try {
       await navigator.clipboard.writeText(allUuids);
-      alert(`已复制 ${results.length} 个 UUID 到剪贴板`);
+      alert(t("pages.uuid.copyAllDone", { count: results.length }));
     } catch (error) {
-      console.error("复制失败:", error);
+      console.error(t("pages.uuid.copyFailed"), error);
     }
   };
 
@@ -69,9 +71,9 @@ export function UuidGeneratorPage() {
     <div className="space-y-8">
       {/* 页面标题区域 */}
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">UUID 生成器</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("pages.uuid.title")}</h1>
         <p className="text-muted-foreground text-lg">
-          批量生成通用唯一识别码 (UUID)
+          {t("pages.uuid.subtitle")}
         </p>
       </div>
 
@@ -80,14 +82,14 @@ export function UuidGeneratorPage() {
         <div className="space-y-6 lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>生成设置</CardTitle>
-              <CardDescription>配置 UUID 生成参数</CardDescription>
+              <CardTitle>{t("pages.uuid.settings")}</CardTitle>
+              <CardDescription>{t("pages.uuid.settingsDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* 数量 */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label>生成数量</Label>
+                  <Label>{t("pages.uuid.count")}</Label>
                   <span className="text-sm text-muted-foreground">{count[0]}</span>
                 </div>
                 <Slider
@@ -102,7 +104,7 @@ export function UuidGeneratorPage() {
 
               {/* UUID 版本 */}
               <div className="space-y-2">
-                <Label>UUID 版本</Label>
+                <Label>{t("pages.uuid.version")}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
                     size="sm"
@@ -123,14 +125,14 @@ export function UuidGeneratorPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {version === "v4"
-                    ? "v4: 随机生成,最常用"
-                    : "v7: 时间排序,适合分布式系统"}
+                    ? t("pages.uuid.v4Hint")
+                    : t("pages.uuid.v7Hint")}
                 </p>
               </div>
 
               {/* 格式选项 */}
               <div className="space-y-3">
-                <Label>格式选项</Label>
+                <Label>{t("pages.uuid.format")}</Label>
                 <div className="space-y-2">
                   <button
                     onClick={() => setUppercase(!uppercase)}
@@ -138,7 +140,7 @@ export function UuidGeneratorPage() {
                       uppercase ? "border-primary bg-primary/5" : "border-border"
                     }`}
                   >
-                    <span className="text-sm">大写字母</span>
+                    <span className="text-sm">{t("pages.uuid.uppercase")}</span>
                     <div className="h-5 w-5 rounded border flex items-center justify-center">
                       {uppercase && (
                         <div className="h-3 w-3 rounded-full bg-primary" />
@@ -152,7 +154,7 @@ export function UuidGeneratorPage() {
                       withHyphens ? "border-primary bg-primary/5" : "border-border"
                     }`}
                   >
-                    <span className="text-sm">包含连字符</span>
+                    <span className="text-sm">{t("pages.uuid.hyphens")}</span>
                     <div className="h-5 w-5 rounded border flex items-center justify-center">
                       {withHyphens && (
                         <div className="h-3 w-3 rounded-full bg-primary" />
@@ -171,12 +173,12 @@ export function UuidGeneratorPage() {
                 {isGenerating ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    生成中...
+                    {t("pages.uuid.generating")}
                   </>
                 ) : (
                   <>
                     <Key className="mr-2 h-4 w-4" />
-                    生成 UUID
+                    {t("pages.uuid.generate")}
                   </>
                 )}
               </Button>
@@ -186,25 +188,25 @@ export function UuidGeneratorPage() {
           {/* 说明卡片 */}
           <Card>
             <CardHeader>
-              <CardTitle>UUID 说明</CardTitle>
+              <CardTitle>{t("pages.uuid.explain")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-3 text-sm text-muted-foreground">
                 <div>
                   <p className="font-medium text-foreground mb-1">UUID v4</p>
-                  <p>基于随机数生成,格式: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx</p>
+                  <p>{t("pages.uuid.v4Explain")}</p>
                 </div>
                 <div>
                   <p className="font-medium text-foreground mb-1">UUID v7</p>
-                  <p>基于时间戳排序,格式类似 v4,但按时间排序,适合数据库索引</p>
+                  <p>{t("pages.uuid.v7Explain")}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-foreground mb-1">用途</p>
+                  <p className="font-medium text-foreground mb-1">{t("pages.uuid.uses")}</p>
                   <ul className="list-disc list-inside space-y-1">
-                    <li>数据库主键</li>
-                    <li>会话标识</li>
-                    <li>请求追踪</li>
-                    <li>分布式系统 ID</li>
+                    <li>{t("pages.uuid.useDatabase")}</li>
+                    <li>{t("pages.uuid.useSession")}</li>
+                    <li>{t("pages.uuid.useTrace")}</li>
+                    <li>{t("pages.uuid.useDistributed")}</li>
                   </ul>
                 </div>
               </div>
@@ -218,17 +220,17 @@ export function UuidGeneratorPage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>生成结果</CardTitle>
+                  <CardTitle>{t("pages.uuid.results")}</CardTitle>
                   <CardDescription>
                     {results.length > 0
-                      ? `已生成 ${results.length} 个 UUID`
-                      : "点击生成按钮开始"}
+                      ? t("pages.uuid.generated", { count: results.length })
+                      : t("pages.uuid.empty")}
                   </CardDescription>
                 </div>
                 {results.length > 0 && (
                   <Button size="sm" variant="outline" onClick={handleCopyAll}>
                     <Copy className="mr-2 h-4 w-4" />
-                    复制全部
+                    {t("pages.uuid.copyAll")}
                   </Button>
                 )}
               </div>
@@ -238,7 +240,7 @@ export function UuidGeneratorPage() {
                 <div className="flex min-h-[400px] items-center justify-center rounded-lg bg-muted/30 p-8">
                   <div className="text-center text-muted-foreground">
                     <Key className="mx-auto h-16 w-16 mb-4 opacity-50" />
-                    <p>配置参数后点击"生成 UUID"</p>
+                    <p>{t("pages.uuid.emptyHint")}</p>
                   </div>
                 </div>
               ) : (
@@ -260,12 +262,12 @@ export function UuidGeneratorPage() {
                         {copiedIndex === index ? (
                           <>
                             <CheckCircle2 className="mr-1 h-4 w-4 text-green-500" />
-                            已复制
+                            {t("pages.uuid.copied")}
                           </>
                         ) : (
                           <>
                             <Copy className="mr-1 h-4 w-4" />
-                            复制
+                            {t("pages.uuid.copy")}
                           </>
                         )}
                       </Button>

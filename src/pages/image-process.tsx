@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { Upload, RefreshCw, CheckCircle2, Lock, Unlock, RotateCcw } from "lucide
 type ResizeMode = "fit" | "fill" | "stretch";
 
 export function ImageProcessPage() {
+  const { t } = useTranslation();
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [processedImage, setProcessedImage] = useState<string | null>(null);
   const [originalSize, setOriginalSize] = useState({ width: 0, height: 0 });
@@ -92,7 +94,7 @@ export function ImageProcessPage() {
 
       setProcessedImage(result);
     } catch (err) {
-      console.error("处理失败:", err);
+      console.error(t("pages.resize.processFailed"), err);
       setError(err as string);
     } finally {
       setIsProcessing(false);
@@ -114,7 +116,7 @@ export function ImageProcessPage() {
       fileName: `resized-${width[0]}x${height[0]}.${outputFormat}`,
       fileData: bytes,
       filters: [{
-        name: `${outputFormat.toUpperCase()} 图片`,
+        name: t("pages.resize.formatImages", { format: outputFormat.toUpperCase() }),
         extensions: [outputFormat]
       }],
       preview: processedImage
@@ -131,21 +133,21 @@ export function ImageProcessPage() {
 
   // 店铺/平台常用尺寸
   const presetSizes = [
-    { name: "原始尺寸", width: originalSize.width, height: originalSize.height },
-    { name: "iOS 6.7\"", width: 1290, height: 2796 },
-    { name: "iOS 6.5\"", width: 1242, height: 2688 },
-    { name: "Android 手机", width: 1080, height: 1920 },
-    { name: "Google Play 截图", width: 1024, height: 500 },
-    { name: "Google Play 图标", width: 512, height: 512 },
+    { name: t("pages.resize.original"), width: originalSize.width, height: originalSize.height },
+    { name: t("pages.resize.ios67"), width: 1290, height: 2796 },
+    { name: t("pages.resize.ios65"), width: 1242, height: 2688 },
+    { name: t("pages.resize.android"), width: 1080, height: 1920 },
+    { name: t("pages.resize.playScreenshot"), width: 1024, height: 500 },
+    { name: t("pages.resize.playIcon"), width: 512, height: 512 },
   ];
 
   return (
     <div className="space-y-8">
       {/* 页面标题区域 */}
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">图片尺寸调整</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("pages.resize.title")}</h1>
         <p className="text-muted-foreground text-lg">
-          调整图片的宽度和高度,支持多种调整模式
+          {t("pages.resize.subtitle")}
         </p>
       </div>
 
@@ -154,8 +156,8 @@ export function ImageProcessPage() {
         <div className="space-y-6 lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>上传图片</CardTitle>
-              <CardDescription>支持 PNG、JPG、WebP 等格式</CardDescription>
+              <CardTitle>{t("pages.resize.upload")}</CardTitle>
+              <CardDescription>{t("pages.resize.support")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary/50">
@@ -163,7 +165,7 @@ export function ImageProcessPage() {
                   <div className="space-y-3 w-full">
                     <img
                       src={imageSrc}
-                      alt="已上传的图片"
+                      alt={t("pages.resize.upload")}
                       className="mx-auto h-32 w-32 rounded-lg object-cover shadow-md"
                     />
                     <div className="text-center text-sm text-muted-foreground">
@@ -173,7 +175,7 @@ export function ImageProcessPage() {
                       htmlFor="image-upload"
                       className="cursor-pointer text-center text-sm font-medium text-muted-foreground hover:text-primary"
                     >
-                      点击更换图片
+                      {t("pages.resize.change")}
                     </Label>
                   </div>
                 ) : (
@@ -183,7 +185,7 @@ export function ImageProcessPage() {
                       htmlFor="image-upload"
                       className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-primary"
                     >
-                      点击上传图片
+                      {t("pages.resize.uploadHint")}
                     </Label>
                   </>
                 )}
@@ -200,14 +202,14 @@ export function ImageProcessPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>尺寸设置</CardTitle>
-              <CardDescription>调整目标尺寸</CardDescription>
+              <CardTitle>{t("pages.resize.dimensions")}</CardTitle>
+              <CardDescription>{t("pages.resize.dimensionsDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* 宽度 */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label>宽度</Label>
+                  <Label>{t("pages.resize.width")}</Label>
                   <span className="text-sm text-muted-foreground">{width[0]}px</span>
                 </div>
                 <Slider
@@ -224,13 +226,13 @@ export function ImageProcessPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Label>高度</Label>
+                    <Label>{t("pages.resize.height")}</Label>
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-6 w-6 p-0"
                       onClick={() => setLockRatio(!lockRatio)}
-                      title={lockRatio ? "解锁宽高比" : "锁定宽高比"}
+                      title={lockRatio ? t("pages.resize.unlock") : t("pages.resize.lock")}
                     >
                       {lockRatio ? (
                         <Lock className="h-3 w-3" />
@@ -267,25 +269,25 @@ export function ImageProcessPage() {
                 className="w-full"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
-                恢复原始尺寸
+                {t("pages.resize.restore")}
               </Button>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>调整模式和输出</CardTitle>
-              <CardDescription>选择调整模式和输出格式</CardDescription>
+              <CardTitle>{t("pages.resize.mode")}</CardTitle>
+              <CardDescription>{t("pages.resize.modeDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* 调整模式 */}
               <div className="space-y-2">
-                <Label>调整模式</Label>
+                <Label>{t("pages.resize.mode")}</Label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { mode: "fit" as ResizeMode, label: "适应" },
-                    { mode: "fill" as ResizeMode, label: "填充" },
-                    { mode: "stretch" as ResizeMode, label: "拉伸" },
+                    { mode: "fit" as ResizeMode, label: t("pages.resize.fit") },
+                    { mode: "fill" as ResizeMode, label: t("pages.resize.fill") },
+                    { mode: "stretch" as ResizeMode, label: t("pages.resize.stretch") },
                   ].map((item) => (
                     <Button
                       key={item.mode}
@@ -299,15 +301,15 @@ export function ImageProcessPage() {
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {resizeMode === "fit" && "保持宽高比,可能留有空白"}
-                  {resizeMode === "fill" && "保持宽高比,裁剪多余部分"}
-                  {resizeMode === "stretch" && "强制拉伸到目标尺寸"}
+                  {resizeMode === "fit" && t("pages.resize.fitHint")}
+                  {resizeMode === "fill" && t("pages.resize.fillHint")}
+                  {resizeMode === "stretch" && t("pages.resize.stretchHint")}
                 </p>
               </div>
 
               {/* 输出格式 */}
               <div className="space-y-2">
-                <Label>输出格式</Label>
+                <Label>{t("pages.resize.format")}</Label>
                 <div className="grid grid-cols-3 gap-2">
                   {["png", "jpg", "webp"].map((format) => (
                     <Button
@@ -327,7 +329,7 @@ export function ImageProcessPage() {
               {outputFormat === "jpg" && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label>质量</Label>
+                    <Label>{t("pages.resize.quality")}</Label>
                     <span className="text-sm text-muted-foreground">{quality[0]}%</span>
                   </div>
                   <Slider
@@ -345,7 +347,7 @@ export function ImageProcessPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>操作</CardTitle>
+              <CardTitle>{t("pages.resize.actions")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button
@@ -356,10 +358,10 @@ export function ImageProcessPage() {
                 {isProcessing ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    处理中...
+                    {t("pages.resize.processing")}
                   </>
                 ) : (
-                  "应用尺寸调整"
+                  t("pages.resize.apply")
                 )}
               </Button>
               <Button
@@ -368,7 +370,7 @@ export function ImageProcessPage() {
                 variant="outline"
                 className="w-full"
               >
-                下载图片
+                {t("pages.resize.download")}
               </Button>
             </CardContent>
           </Card>
@@ -378,8 +380,8 @@ export function ImageProcessPage() {
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>常用尺寸预设</CardTitle>
-              <CardDescription>快速选择常用的图片尺寸</CardDescription>
+              <CardTitle>{t("pages.resize.presets")}</CardTitle>
+              <CardDescription>{t("pages.resize.presetsDesc")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -401,7 +403,7 @@ export function ImageProcessPage() {
                   >
                     <div className="text-sm font-medium">{preset.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {preset.width > 0 ? `${preset.width} × ${preset.height}` : "请先上传图片"}
+                      {preset.width > 0 ? `${preset.width} × ${preset.height}` : t("pages.resize.uploadFirst")}
                     </div>
                   </button>
                 ))}
@@ -411,9 +413,9 @@ export function ImageProcessPage() {
 
           <Card className="sticky top-6">
             <CardHeader>
-              <CardTitle>预览</CardTitle>
+              <CardTitle>{t("pages.resize.preview")}</CardTitle>
               <CardDescription>
-                {processedImage ? "处理结果" : "原始图片"}
+                {processedImage ? t("pages.resize.result") : t("pages.resize.originalImage")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -427,7 +429,7 @@ export function ImageProcessPage() {
                 <div className="mb-4 rounded-lg border border-green-500/50 bg-green-500/10 p-3 flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
                   <p className="text-sm text-green-700 dark:text-green-400">
-                    处理成功! {width[0]} × {height[0]} px
+                    {t("pages.resize.success", { width: width[0], height: height[0] })}
                   </p>
                 </div>
               )}
@@ -437,14 +439,14 @@ export function ImageProcessPage() {
                   <div className="space-y-4 w-full">
                     <div className="text-center text-sm text-muted-foreground mb-2">
                       {processedImage ? (
-                        <>处理后: {width[0]} × {height[0]}</>
+                        <>{t("pages.resize.processed", { width: width[0], height: height[0] })}</>
                       ) : (
-                        <>原始: {originalSize.width} × {originalSize.height}</>
+                        <>{t("pages.resize.originalDims", { width: originalSize.width, height: originalSize.height })}</>
                       )}
                     </div>
                     <img
                       src={processedImage || imageSrc}
-                      alt="预览"
+                      alt={t("pages.resize.preview")}
                       className="mx-auto max-w-full rounded-lg shadow-lg"
                       style={{ maxHeight: "400px" }}
                     />
@@ -452,7 +454,7 @@ export function ImageProcessPage() {
                 ) : (
                   <div className="text-center text-muted-foreground">
                     <Upload className="mx-auto h-16 w-16 mb-4 opacity-50" />
-                    <p>请上传图片以预览</p>
+                    <p>{t("pages.resize.uploadPrompt")}</p>
                   </div>
                 )}
               </div>
@@ -461,13 +463,13 @@ export function ImageProcessPage() {
               {imageSrc && (
                 <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
                   <div className="rounded-lg border bg-card p-3">
-                    <div className="text-muted-foreground">原始尺寸</div>
+                    <div className="text-muted-foreground">{t("pages.resize.originalSize")}</div>
                     <div className="font-medium">
                       {originalSize.width} × {originalSize.height}
                     </div>
                   </div>
                   <div className="rounded-lg border bg-card p-3">
-                    <div className="text-muted-foreground">目标尺寸</div>
+                    <div className="text-muted-foreground">{t("pages.resize.targetSize")}</div>
                     <div className="font-medium">
                       {width[0]} × {height[0]}
                     </div>
@@ -482,25 +484,25 @@ export function ImageProcessPage() {
       {/* 使用说明 */}
       <Card>
         <CardHeader>
-          <CardTitle>使用说明</CardTitle>
+          <CardTitle>{t("pages.resize.usage")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <h4 className="mb-2 font-medium">调整模式说明</h4>
+              <h4 className="mb-2 font-medium">{t("pages.resize.modeHelp")}</h4>
               <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                <li><strong>适应:</strong> 保持宽高比,完整显示图片,可能留有空白</li>
-                <li><strong>填充:</strong> 保持宽高比,填满目标区域,裁剪多余部分</li>
-                <li><strong>拉伸:</strong> 强制拉伸到目标尺寸,可能导致变形</li>
+                <li><strong>{t("pages.resize.fit")}:</strong> {t("pages.resize.fitExplain")}</li>
+                <li><strong>{t("pages.resize.fill")}:</strong> {t("pages.resize.fillExplain")}</li>
+                <li><strong>{t("pages.resize.stretch")}:</strong> {t("pages.resize.stretchExplain")}</li>
               </ul>
             </div>
             <div>
-              <h4 className="mb-2 font-medium">使用技巧</h4>
+              <h4 className="mb-2 font-medium">{t("pages.resize.tips")}</h4>
               <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                <li>点击锁头图标锁定/解锁宽高比</li>
-                <li>使用预设尺寸快速选择常用分辨率</li>
-                <li>PNG 支持透明背景,JPG 可调整质量以控制文件大小</li>
-                <li>WebP 当前按无损方式编码</li>
+                <li>{t("pages.resize.tipLock")}</li>
+                <li>{t("pages.resize.tipPreset")}</li>
+                <li>{t("pages.resize.tipFormat")}</li>
+                <li>{t("pages.resize.tipWebp")}</li>
               </ul>
             </div>
           </div>

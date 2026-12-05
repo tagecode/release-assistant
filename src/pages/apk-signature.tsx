@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ function fingerprint(value: string) {
 }
 
 export function ApkSignaturePage() {
+  const { t } = useTranslation();
   const [apkPath, setApkPath] = useState("");
   const [result, setResult] = useState<ApkSignatureResult | null>(null);
   const [isChecking, setIsChecking] = useState(false);
@@ -75,7 +77,7 @@ export function ApkSignaturePage() {
         setError(null);
       }
     } catch (err) {
-      console.error("选择文件失败:", err);
+      console.error(t("pages.signature.selectFailed"), err);
     }
   };
 
@@ -91,7 +93,7 @@ export function ApkSignaturePage() {
       setResult(signatureResult);
       setShowAllWarnings(false);
     } catch (err) {
-      console.error("签名校验失败:", err);
+      console.error(t("pages.signature.checkFailed"), err);
       setError(String(err));
     } finally {
       setIsChecking(false);
@@ -104,7 +106,7 @@ export function ApkSignaturePage() {
       setCopied(label);
       setTimeout(() => setCopied(""), 1500);
     } catch (err) {
-      console.error("复制失败:", err);
+      console.error(t("pages.signature.copyFailed"), err);
     }
   };
 
@@ -117,9 +119,9 @@ export function ApkSignaturePage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">APK 签名校验</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("pages.signature.title")}</h1>
         <p className="text-muted-foreground text-lg">
-          在本地校验 v1 / v2 / v3 / v3.1 签名与证书指纹
+          {t("pages.signature.subtitle")}
         </p>
       </div>
 
@@ -127,13 +129,13 @@ export function ApkSignaturePage() {
         <div className="space-y-6 lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>选择 APK 文件</CardTitle>
-              <CardDescription>文件不会上传，校验在本机完成</CardDescription>
+              <CardTitle>{t("pages.signature.selectTitle")}</CardTitle>
+              <CardDescription>{t("pages.signature.privacy")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <Button onClick={handleSelectFile} variant="outline" className="w-full">
                 <Upload className="mr-2 h-4 w-4" />
-                选择 APK 文件
+                {t("pages.signature.selectFile")}
               </Button>
 
               {apkPath && (
@@ -160,12 +162,12 @@ export function ApkSignaturePage() {
                 {isChecking ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    校验中...
+                    {t("pages.signature.checking")}
                   </>
                 ) : (
                   <>
                     <Shield className="mr-2 h-4 w-4" />
-                    开始校验
+                    {t("pages.signature.start")}
                   </>
                 )}
               </Button>
@@ -174,29 +176,29 @@ export function ApkSignaturePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>签名版本说明</CardTitle>
+              <CardTitle>{t("pages.signature.schemeInfo")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-3 text-sm text-muted-foreground">
                 <div>
-                  <p className="font-medium text-foreground">v1 签名 (JAR)</p>
-                  <p>兼容性最好，但完整性保护较弱</p>
+                  <p className="font-medium text-foreground">{t("pages.signature.v1Title")}</p>
+                  <p>{t("pages.signature.v1")}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-foreground">v2 签名</p>
-                  <p>对整个 APK 做完整性校验，Android 7.0+</p>
+                  <p className="font-medium text-foreground">{t("pages.signature.v2Title")}</p>
+                  <p>{t("pages.signature.v2")}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-foreground">v3 签名</p>
-                  <p>支持密钥轮换，Android 9.0+</p>
+                  <p className="font-medium text-foreground">{t("pages.signature.v3Title")}</p>
+                  <p>{t("pages.signature.v3")}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-foreground">v3.1 签名</p>
-                  <p>v3 的增强版本，Android 13+</p>
+                  <p className="font-medium text-foreground">{t("pages.signature.v31Title")}</p>
+                  <p>{t("pages.signature.v31")}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-foreground">v4 签名</p>
-                  <p>仅检测 .idsig；MVP 不做流式校验</p>
+                  <p className="font-medium text-foreground">{t("pages.signature.v4Title")}</p>
+                  <p>{t("pages.signature.v4")}</p>
                 </div>
               </div>
             </CardContent>
@@ -206,9 +208,9 @@ export function ApkSignaturePage() {
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>校验结果</CardTitle>
+              <CardTitle>{t("pages.signature.result")}</CardTitle>
               <CardDescription>
-                {result ? `已完成校验：${result.file_name}` : "等待校验"}
+                {result ? t("pages.signature.done", { name: result.file_name }) : t("pages.signature.waiting")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -217,7 +219,7 @@ export function ApkSignaturePage() {
                   <div className="flex items-start gap-3">
                     <AlertCircle className="mt-0.5 h-5 w-5 text-destructive" />
                     <div>
-                      <div className="font-medium text-destructive">校验失败</div>
+                      <div className="font-medium text-destructive">{t("pages.signature.failed")}</div>
                       <div className="mt-1 text-sm text-destructive/80">{error}</div>
                     </div>
                   </div>
@@ -228,7 +230,7 @@ export function ApkSignaturePage() {
                 <div className="flex min-h-[400px] items-center justify-center rounded-lg bg-muted/30 p-8">
                   <div className="text-center text-muted-foreground">
                     <Shield className="mx-auto mb-4 h-16 w-16 opacity-50" />
-                    <p>选择 APK 文件并点击“开始校验”</p>
+                    <p>{t("pages.signature.empty")}</p>
                   </div>
                 </div>
               )}
@@ -250,12 +252,12 @@ export function ApkSignaturePage() {
                       )}
                       <div>
                         <div className="text-lg font-semibold">
-                          {result.verified ? "签名有效" : "签名无效"}
+                          {result.verified ? t("pages.signature.valid") : t("pages.signature.invalid")}
                         </div>
                         <div className="mt-1 text-sm text-muted-foreground">
                           {result.verified
-                            ? "至少一个签名方案通过完整性与证书校验"
-                            : "未通过签名校验，请检查错误信息"}
+                            ? t("pages.signature.validDesc")
+                            : t("pages.signature.invalidDesc")}
                         </div>
                       </div>
                     </div>
@@ -267,10 +269,10 @@ export function ApkSignaturePage() {
                         <Bug className="mt-0.5 h-5 w-5 text-orange-600" />
                         <div>
                           <div className="font-medium text-orange-700">
-                            检测到 Debug 证书
+                            {t("pages.signature.debug")}
                           </div>
                           <div className="mt-1 text-sm text-orange-700/80">
-                            该 APK 可能用于调试，不应发布到应用商店。
+                            {t("pages.signature.debugDesc")}
                           </div>
                         </div>
                       </div>
@@ -279,17 +281,17 @@ export function ApkSignaturePage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="rounded-lg border bg-card p-4">
-                      <div className="text-sm text-muted-foreground">文件名</div>
+                      <div className="text-sm text-muted-foreground">{t("pages.signature.fileName")}</div>
                       <div className="truncate font-medium">{result.file_name}</div>
                     </div>
                     <div className="rounded-lg border bg-card p-4">
-                      <div className="text-sm text-muted-foreground">文件大小</div>
+                      <div className="text-sm text-muted-foreground">{t("pages.signature.fileSize")}</div>
                       <div className="font-medium">{result.file_size}</div>
                     </div>
                   </div>
 
                   <div>
-                    <h3 className="mb-4 text-lg font-semibold">签名方案</h3>
+                    <h3 className="mb-4 text-lg font-semibold">{t("pages.signature.schemes")}</h3>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {result.schemes.map((scheme) => (
                         <div
@@ -313,10 +315,10 @@ export function ApkSignaturePage() {
                             <span className="font-medium">{scheme.version}</span>
                             <span className="ml-auto text-xs text-muted-foreground">
                               {scheme.verified
-                                ? "已校验"
+                                ? t("pages.signature.verified")
                                 : scheme.present
-                                  ? "校验失败"
-                                  : "未使用"}
+                                  ? t("pages.signature.verifyFailed")
+                                  : t("pages.signature.unused")}
                             </span>
                           </div>
                           {scheme.details && (
@@ -330,9 +332,9 @@ export function ApkSignaturePage() {
                   </div>
 
                   <div>
-                    <h3 className="mb-4 text-lg font-semibold">签名证书</h3>
+                    <h3 className="mb-4 text-lg font-semibold">{t("pages.signature.certs")}</h3>
                     {result.certificates.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">未解析到证书</p>
+                      <p className="text-sm text-muted-foreground">{t("pages.signature.noCerts")}</p>
                     ) : (
                       <div className="space-y-4">
                         {result.certificates.map((certificate, index) => (
@@ -343,7 +345,7 @@ export function ApkSignaturePage() {
                             <div className="mb-3 flex items-center gap-2">
                               <Shield className="h-4 w-4 text-muted-foreground" />
                               <span className="font-medium">
-                                证书 #{index + 1}
+                                {t("pages.signature.cert", { index: index + 1 })}
                               </span>
                               {certificate.is_debug && (
                                 <span className="rounded bg-orange-500/10 px-2 py-0.5 text-xs text-orange-600">
@@ -353,25 +355,25 @@ export function ApkSignaturePage() {
                             </div>
                             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                               <div className="sm:col-span-2">
-                                <dt className="text-muted-foreground">主体</dt>
+                                <dt className="text-muted-foreground">{t("pages.signature.subject")}</dt>
                                 <dd className="break-all font-mono text-xs">
                                   {certificate.subject}
                                 </dd>
                               </div>
                               <div className="sm:col-span-2">
-                                <dt className="text-muted-foreground">颁发者</dt>
+                                <dt className="text-muted-foreground">{t("pages.signature.issuer")}</dt>
                                 <dd className="break-all font-mono text-xs">
                                   {certificate.issuer}
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-muted-foreground">有效期</dt>
+                                <dt className="text-muted-foreground">{t("pages.signature.validity")}</dt>
                                 <dd className="text-xs">
-                                  {certificate.valid_from} 至 {certificate.valid_to}
+                                  {t("pages.signature.validityRange", { from: certificate.valid_from, to: certificate.valid_to })}
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-muted-foreground">签名算法</dt>
+                                <dt className="text-muted-foreground">{t("pages.signature.algorithm")}</dt>
                                 <dd className="font-mono text-xs">
                                   {certificate.signature_algorithm}
                                 </dd>
@@ -389,7 +391,7 @@ export function ApkSignaturePage() {
                                     onClick={() =>
                                       copy("SHA-256", certificate.sha256)
                                     }
-                                    aria-label="复制 SHA-256"
+                                    aria-label={t("pages.signature.copySha256")}
                                   >
                                     <Copy className="h-3 w-3" />
                                   </Button>
@@ -408,7 +410,7 @@ export function ApkSignaturePage() {
                                     onClick={() =>
                                       copy("SHA-1", certificate.sha1)
                                     }
-                                    aria-label="复制 SHA-1"
+                                    aria-label={t("pages.signature.copySha1")}
                                   >
                                     <Copy className="h-3 w-3" />
                                   </Button>
@@ -421,7 +423,7 @@ export function ApkSignaturePage() {
                     )}
                     {copied && (
                       <p className="mt-2 text-xs text-green-600">
-                        已复制 {copied.toUpperCase()}
+                        {t("pages.signature.copiedFingerprint", { label: copied.toUpperCase() })}
                       </p>
                     )}
                   </div>
@@ -431,7 +433,7 @@ export function ApkSignaturePage() {
                       <div className="mb-3 flex items-start gap-3">
                         <AlertCircle className="mt-0.5 h-5 w-5 text-yellow-600" />
                         <div className="font-medium text-yellow-700">
-                          警告（{warnings.length}）
+                          {t("pages.signature.warnings", { count: warnings.length })}
                         </div>
                       </div>
                       <ul className="ml-8 space-y-1 text-sm text-yellow-700/80">
@@ -449,8 +451,8 @@ export function ApkSignaturePage() {
                           onClick={() => setShowAllWarnings((value) => !value)}
                         >
                           {showAllWarnings
-                            ? "收起"
-                            : `显示全部 ${warnings.length} 条`}
+                            ? t("pages.signature.collapse")
+                            : t("pages.signature.showAll", { count: warnings.length })}
                         </Button>
                       )}
                     </div>
@@ -461,7 +463,7 @@ export function ApkSignaturePage() {
                       <div className="mb-3 flex items-start gap-3">
                         <XCircle className="mt-0.5 h-5 w-5 text-destructive" />
                         <div className="font-medium text-destructive">
-                          错误（{result.errors.length}）
+                          {t("pages.signature.errors", { count: result.errors.length })}
                         </div>
                       </div>
                       <ul className="ml-8 space-y-1 text-sm text-destructive/80">

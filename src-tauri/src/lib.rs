@@ -838,11 +838,7 @@ fn generate_uuids(
     for _ in 0..count {
         let uuid = match version.as_str() {
             "v4" => Uuid::new_v4(),
-            "v7" => {
-                // UUID v7 使用时间戳,这里简化实现,使用 v4 但格式化为 v7
-                // 实际生产环境应使用 uuid v7 crate
-                Uuid::new_v4()
-            }
+            "v7" => Uuid::now_v7(),
             _ => return Err(format!("不支持的 UUID 版本: {}", version)),
         };
 
@@ -876,97 +872,142 @@ pub struct PasswordOptions {
 /// 生成密码
 #[tauri::command]
 fn generate_passwords(options: PasswordOptions, count: u32) -> Result<Vec<String>, String> {
-    let uppercase_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    let lowercase_chars = "abcdefghijklmnopqrstuvwxyz";
-    let number_chars = "0123456789";
-    let symbol_chars = "!@#$%^&*()_+-=[]{}|;:,.<>?";
-    let ambiguous_chars = "0OIl1";
+    if !(4..=128).contains(&options.length) {
+        return Err("PASSWORD_LENGTH: 密码长度必须为 4–128 个字符".to_string());
+    }
+    if !(1..=100).contains(&count) {
+        return Err("PASSWORD_COUNT: 每次生成数量必须为 1–100".to_string());
+    }
 
-    let mut charset = String::new();
-    let mut required_chars = String::new();
+    const UPPERCASE: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const LOWERCASE: &str = "abcdefghijklmnopqrstuvwxyz";
+    const NUMBERS: &str = "0123456789";
+    const SYMBOLS: &str = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+    const AMBIGUOUS: &str = "0OIl1";
 
-    if options.uppercase {
-        let chars = if options.exclude_ambiguous {
-            uppercase_chars.replace(|c| ambiguous_chars.contains(c), "")
+    let filter = |chars: &str| {
+        if options.exclude_ambiguous {
+            chars.replace(|c| AMBIGUOUS.contains(c), "")
         } else {
-            uppercase_chars.to_string()
-        };
-        charset.push_str(&chars);
-        if !chars.is_empty() {
-            required_chars.push(chars.chars().next().unwrap());
+            chars.to_string()
         }
+    };
+
+    let uppercase_chars = filter(UPPERCASE);
+    let lowercase_chars = filter(LOWERCASE);
+    let number_chars = filter(NUMBERS);
+    let symbol_chars = filter(SYMBOLS);
+
+    let mut sets: Vec<&str> = Vec::new();
+    if options.uppercase && !uppercase_chars.is_empty() {
+        sets.push(&uppercase_chars);
+    }
+    if options.lowercase && !lowercase_chars.is_empty() {
+        sets.push(&lowercase_chars);
+    }
+    if options.numbers && !number_chars.is_empty() {
+        sets.push(&number_chars);
+    }
+    if options.symbols && !symbol_chars.is_empty() {
+        sets.push(&symbol_chars);
     }
 
-    if options.lowercase {
-        let chars = if options.exclude_ambiguous {
-            lowercase_chars.replace(|c| ambiguous_chars.contains(c), "")
-        } else {
-            lowercase_chars.to_string()
-        };
-        charset.push_str(&chars);
-        if !chars.is_empty() {
-            required_chars.push(chars.chars().next().unwrap());
-        }
+    if sets.is_empty() {
+        return Err("PASSWORD_CLASSES: 请至少选择一种字符类型".to_string());
+    }
+    if (options.length as usize) < sets.len() {
+        return Err("PASSWORD_CLASSES: 所选字符类型数量不能超过密码长度".to_string());
     }
 
-    if options.numbers {
-        let chars = if options.exclude_ambiguous {
-            number_chars.replace(|c| ambiguous_chars.contains(c), "")
-        } else {
-            number_chars.to_string()
-        };
-        charset.push_str(&chars);
-        if !chars.is_empty() {
-            required_chars.push(chars.chars().next().unwrap());
-        }
-    }
-
-    if options.symbols {
-        let chars = if options.exclude_ambiguous {
-            symbol_chars.replace(|c| ambiguous_chars.contains(c), "")
-        } else {
-            symbol_chars.to_string()
-        };
-        charset.push_str(&chars);
-        if !chars.is_empty() {
-            required_chars.push(chars.chars().next().unwrap());
-        }
-    }
-
-    if charset.is_empty() {
-        return Err("请至少选择一种字符类型".to_string());
-    }
-
-    let charset_vec: Vec<char> = charset.chars().collect();
-    let mut rng = rand::thread_rng();
-    let mut passwords = Vec::new();
+    let charset: String = sets.concat();
+    let charset_chars: Vec<char> = charset.chars().collect();
+    let mut rng = rand::rngs::OsRng;
+    let mut passwords = Vec::with_capacity(count as usize);
 
     for _ in 0..count {
-        let mut password = String::new();
+        let mut password_chars = Vec::with_capacity(options.length as usize);
 
-        // 先确保包含每种选中的字符类型
-        for c in required_chars.chars() {
-            password.push(c);
+        // 每种选中的字符集合至少出现一次，避免“选中但未生成”。
+        for set in &sets {
+            let chars: Vec<char> = set.chars().collect();
+            password_chars.push(chars[rng.gen_range(0..chars.len())]);
         }
 
-        // 填充剩余长度
-        while password.len() < options.length as usize {
-            let random_index = rng.gen_range(0..charset_vec.len());
-            password.push(charset_vec[random_index]);
+        while password_chars.len() < options.length as usize {
+            password_chars.push(charset_chars[rng.gen_range(0..charset_chars.len())]);
         }
 
-        // 打乱密码顺序
-        let password_chars: Vec<char> = password.chars().collect();
-        let mut shuffled_password = String::new();
-        for _ in 0..password_chars.len() {
-            let random_index = rng.gen_range(0..password_chars.len());
-            shuffled_password.push(password_chars[random_index]);
+        // Fisher–Yates：每个元素概率均等，不再重复/遗漏。
+        for i in (1..password_chars.len()).rev() {
+            let j = rng.gen_range(0..=i);
+            password_chars.swap(i, j);
         }
 
-        passwords.push(shuffled_password);
+        passwords.push(password_chars.into_iter().collect());
     }
 
     Ok(passwords)
+}
+
+#[cfg(test)]
+mod generator_tests {
+    use super::*;
+
+    fn options(length: u32) -> PasswordOptions {
+        PasswordOptions {
+            length,
+            uppercase: true,
+            lowercase: true,
+            numbers: true,
+            symbols: true,
+            exclude_ambiguous: false,
+        }
+    }
+
+    #[test]
+    fn uuid_v4_and_v7_report_the_requested_version() {
+        let v4 = generate_uuids(1, "v4".to_string(), false, true).unwrap();
+        assert_eq!(Uuid::parse_str(&v4[0]).unwrap().get_version_num(), 4);
+
+        let v7 = generate_uuids(5, "v7".to_string(), false, true).unwrap();
+        for value in &v7 {
+            assert_eq!(Uuid::parse_str(value).unwrap().get_version_num(), 7);
+        }
+    }
+
+    #[test]
+    fn passwords_have_exact_length_and_all_selected_classes() {
+        for _ in 0..200 {
+            let password = generate_passwords(options(16), 1).unwrap().remove(0);
+            assert_eq!(password.chars().count(), 16);
+            assert!(password.chars().any(|c| c.is_ascii_uppercase()));
+            assert!(password.chars().any(|c| c.is_ascii_lowercase()));
+            assert!(password.chars().any(|c| c.is_ascii_digit()));
+            assert!(password.chars().any(|c| !c.is_ascii_alphanumeric()));
+        }
+    }
+
+    #[test]
+    fn exclude_ambiguous_removes_confusable_characters() {
+        for _ in 0..100 {
+            let password = generate_passwords(
+                PasswordOptions {
+                    exclude_ambiguous: true,
+                    ..options(32)
+                },
+                1,
+            )
+            .unwrap()
+            .remove(0);
+            assert!(!password.chars().any(|c| "0OIl1".contains(c)));
+        }
+    }
+
+    #[test]
+    fn rejects_length_smaller_than_selected_classes() {
+        let error = generate_passwords(options(3), 1).unwrap_err();
+        assert!(error.contains("PASSWORD_LENGTH") || error.contains("PASSWORD_CLASSES"));
+    }
 }
 
 // ==================== APK 签名验证功能 ====================

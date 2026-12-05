@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -41,6 +42,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function PackageInfoPage() {
+  const { t } = useTranslation();
   const [selectedFilePath, setSelectedFilePath] = useState<string>("");
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,7 +69,7 @@ export function PackageInfoPage() {
       const selected = await open({
         multiple: false,
         directory: false,
-        title: "选择文件",
+        title: t("pages.fileInfo.selectTitle"),
       });
 
       if (selected && typeof selected === "string") {
@@ -77,7 +79,7 @@ export function PackageInfoPage() {
         setError("");
       }
     } catch (err) {
-      console.error("文件选择失败:", err);
+      console.error(t("pages.fileInfo.selectFailed"), err);
     }
   };
 
@@ -131,7 +133,7 @@ export function PackageInfoPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error("复制失败:", err);
+      console.error(t("pages.fileInfo.copyFailed"), err);
     }
   };
 
@@ -151,16 +153,16 @@ export function PackageInfoPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">文件信息</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("pages.fileInfo.title")}</h1>
         <p className="text-muted-foreground text-lg">
-          查看文件的基本信息和哈希值
+          {t("pages.fileInfo.subtitle")}
         </p>
       </div>
 
       <div className="rounded-lg border bg-card p-8 shadow-sm">
         <div className="space-y-6">
           <div>
-            <h2 className="text-xl font-semibold mb-4">选择文件</h2>
+            <h2 className="text-xl font-semibold mb-4">{t("pages.fileInfo.selectTitle")}</h2>
             <div className="flex gap-4 items-center flex-wrap">
               <Button
                 onClick={handleSelectFile}
@@ -169,7 +171,7 @@ export function PackageInfoPage() {
                 disabled={loading}
               >
                 <FileUp className="h-4 w-4" />
-                选择文件
+                {t("pages.fileInfo.selectFile")}
               </Button>
               <Button
                 onClick={handleGetFileInfo}
@@ -179,12 +181,12 @@ export function PackageInfoPage() {
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    计算中...
+                    {t("pages.fileInfo.calculating")}
                   </>
                 ) : (
                   <>
                     <Info className="h-4 w-4" />
-                    获取信息
+                    {t("pages.fileInfo.getInfo")}
                   </>
                 )}
               </Button>
@@ -196,7 +198,7 @@ export function PackageInfoPage() {
                   className="gap-2"
                 >
                   <Square className="h-4 w-4" />
-                  {cancelling ? "正在取消..." : "取消"}
+                  {cancelling ? t("pages.fileInfo.cancelling") : t("pages.fileInfo.cancel")}
                 </Button>
               )}
               {(selectedFilePath || fileInfo) && (
@@ -207,7 +209,7 @@ export function PackageInfoPage() {
                   className="gap-2"
                 >
                   <X className="h-4 w-4" />
-                  清空
+                  {t("pages.fileInfo.clear")}
                 </Button>
               )}
             </div>
@@ -216,7 +218,7 @@ export function PackageInfoPage() {
           {selectedFilePath && (
             <div className="rounded-md bg-muted p-4">
               <p className="text-sm text-muted-foreground mb-1">
-                已选择文件：
+                {t("pages.fileInfo.selected")}
               </p>
               <p className="text-sm font-mono break-all">{selectedFilePath}</p>
             </div>
@@ -228,7 +230,7 @@ export function PackageInfoPage() {
                 <span>
                   {progress && progress.total > 0
                     ? `${formatBytes(progress.processed)} / ${formatBytes(progress.total)}`
-                    : "正在读取文件大小..."}
+                    : t("pages.fileInfo.readingSize")}
                 </span>
                 <span>{percent}%</span>
               </div>
@@ -252,7 +254,7 @@ export function PackageInfoPage() {
       {fileInfo && (
         <div className="rounded-lg border bg-card p-8 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">文件信息</h2>
+            <h2 className="text-xl font-semibold">{t("pages.fileInfo.resultTitle")}</h2>
             <Button
               onClick={handleCopyJson}
               variant="outline"
@@ -262,12 +264,12 @@ export function PackageInfoPage() {
               {copied ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  已复制
+                  {t("pages.fileInfo.copied")}
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4" />
-                  复制JSON
+                  {t("pages.fileInfo.copyJson")}
                 </>
               )}
             </Button>
@@ -282,21 +284,21 @@ export function PackageInfoPage() {
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             <div className="rounded-md border p-4">
               <p className="text-sm font-medium text-muted-foreground mb-1">
-                文件名
+                {t("pages.fileInfo.fileName")}
               </p>
               <p className="font-mono text-sm break-all">{fileInfo.file_name}</p>
             </div>
             <div className="rounded-md border p-4">
               <p className="text-sm font-medium text-muted-foreground mb-1">
-                文件扩展名
+                {t("pages.fileInfo.extension")}
               </p>
               <p className="font-mono text-sm">
-                {fileInfo.file_extension || "无"}
+                {fileInfo.file_extension || t("pages.fileInfo.none")}
               </p>
             </div>
             <div className="rounded-md border p-4">
               <p className="text-sm font-medium text-muted-foreground mb-1">
-                文件大小
+                {t("pages.fileInfo.size")}
               </p>
               <p className="font-mono text-sm">
                 {fileInfo.file_size_readable} ({fileInfo.file_size} bytes)
@@ -304,18 +306,18 @@ export function PackageInfoPage() {
             </div>
             <div className="rounded-md border p-4">
               <p className="text-sm font-medium text-muted-foreground mb-1">
-                文件路径
+                {t("pages.fileInfo.path")}
               </p>
               <p className="font-mono text-xs break-all">{fileInfo.file_path}</p>
             </div>
             <div className="rounded-md border p-4">
               <p className="text-sm font-medium text-muted-foreground mb-1">
-                修改时间
+                {t("pages.fileInfo.modified")}
               </p>
               <p className="font-mono text-sm">
                 {fileInfo.modified_at > 0
                   ? new Date(fileInfo.modified_at * 1000).toLocaleString()
-                  : "未知"}
+                  : t("pages.fileInfo.unknown")}
               </p>
             </div>
             <div className="rounded-md border p-4 md:col-span-2">

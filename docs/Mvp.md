@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W4 完成，整体完成度约 **75%**：W1 基线、W2 文件信息/APK 清单、W3 资源表/架构/验签、W4 图片/圆角/图标包已完成；剩余 UUID v7、密码生成、全量 i18n、打包与 CI 验收在 W5–W7。
+- 截至 W5 完成，整体完成度约 **85%**：W1 基线、W2 文件信息/APK 清单、W3 资源表/架构/验签、W4 图片/圆角/图标包、W5 UUID/密码/全量 i18n 已完成；剩余打包、CI 矩阵与发布验收在 W6–W7。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -75,12 +75,12 @@
 |---|---|---|---|---|---|---|
 | M0-01 | — | 工程清理与信息架构 | 删除登录/注册/仪表盘/用户管理/mock auth；导航收敛为「体检 / 生成 / 图片 / 设置」；首页改为真实工作台 | 应用壳已完成 | 1 | `grep` 无 `useAuth`/`login` 路由；应用启动直达首页 |
 | M0-02 | FR-20 前置 | 设置与持久化 | 语言、默认输出目录、主题（跟随系统/亮/暗）；本地 JSON 持久化；统一 Toast/错误码 | 持久化已完成；统一错误/Toast 待补 | 1 | 重启后设置保持；错误有可读文案 |
-| M0-03 | FR-20 | 中英双语 | i18next + react-i18next；`zh-CN`/`en-US` 资源；系统语言默认、英文回退；设置内即时切换 | 骨架已完成；文案全量扫描待补 | 4 | 切换即时生效；重启保持；无硬编码中文 |
+| M0-03 | FR-20 | 中英双语 | i18next + react-i18next；`zh-CN`/`en-US` 资源；系统语言默认、英文回退；设置内即时切换 | 已完成 | 4 | 切换即时生效；重启保持；无硬编码中文 |
 | M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 90% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
 | M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 80% | 5 | 5 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
 | M1-03 | FR-03 | 签名校验 | v1/v2/v3/v3.1 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v4 仅检测 `.idsig` | 90% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
-| M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 45% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
-| M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 60% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
+| M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 100% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
+| M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 100% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
 | M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 95% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
 | M3-02 | FR-07 | 图片圆角 | 单图；像素/百分比圆角；圆形；透明或指定背景色；抗锯齿；PNG alpha 保留 | 95% | 1 | 四角平滑；圆形无锯齿；JPEG 背景正确 |
 | M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 90% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；可直接入工程 |
@@ -162,6 +162,9 @@
 **周 Gate**：生成的图标包在样例 Android/iOS 工程中无警告导入；图片输出尺寸与命名可复现。
 
 **W4 实施记录（2026-12-05）**：W4-01/02/03 代码完成。新增 `src-tauri/src/images.rs` 统一图片引擎：`resize` 支持 fit/fill/stretch、PNG/JPEG/WebP 与 JPEG 质量；`radius` 支持像素/百分比/圆形、透明或指定背景色、16 采样抗锯齿；`generate_icon_pack` 生成 iOS 18 项 `AppIcon.appiconset/Contents.json`（iPhone/iPad/ios-marketing，1024 去 alpha）、Android 5 密度 legacy + round + 108dp adaptive foreground/monochrome + `mipmap-anydpi-v26` XML + `values` 背景色、Google Play 512、国内商店 512 方形/圆角，并输出 `icon-pack.zip`。`lib.rs` 将旧 `generate_app_icons` 替换为 `generate_icon_pack`，`resize_image`/`add_image_radius` 委托新引擎。前端：图片尺寸页加入 iOS 6.7/6.5、Android 1080×1920、Play 1024×500/512 预设，质量仅对 JPEG 生效；圆角页重写为像素/百分比/圆形 + 背景色 + 透明度 + PNG/JPG/WebP；图标页重写为平台选择 + 输出目录 + 背景色 + 结果预览 + ZIP/目录打开。验证：`cargo test --lib` 12 通过、1 个慢速图标包测试 ignored（手动执行通过，约 66s，生成 ≥30 文件且 Contents.json 含 ipad/ios-marketing/XML/ZIP）；`pnpm typecheck`、`pnpm test` 12、`pnpm build`、Playwright 6 通过。**Gate 缺口**：尚未在 Xcode/Android Studio 样例工程中实机导入，逐像素尺寸断言与 JPEG 质量差异留 W6 打包/验收。
+
+
+**W5 实施记录（2026-12-05）**：W5-01/02/03 代码完成。UUID：`uuid` 启用 `v7` feature，后端 `v7` 改用 `Uuid::now_v7()`，不再以 v4 冒充；新增 v4/v7 版本位测试。密码：重写为 `OsRng` + 每类至少一个 + 无偏 Fisher–Yates，长度 4–128、数量 1–100、字符集为空/类数大于长度均返回明确错误；新增长度/字符集/排除易混/越界测试。i18n：`pages.*` 覆盖文件信息、包解析、签名、尺寸、圆角、图标、UUID、密码、下载弹窗；`zh-CN`/`en-US` 键集合由 Vitest 做深度一致性断言；Playwright 逐路由扫描英文页面，断言无 `pages.` 裸键、无中文 UI 文案（语言选择器原生标签“简体中文”除外）。验证：`cargo test --lib` 16 通过、1 个慢速图标包测试 ignored；`cargo fmt --check`、`pnpm typecheck`、`pnpm test` 13、`pnpm build`、Playwright 7 通过。**遗留**：Rust 后端错误字符串仍为中文，前端错误码映射/本地化留 W6；两语言人工逐页走查未做，当前由自动扫描覆盖。
 
 ### 第 5 周：UUID/密码修正 + 全量 i18n + 联调
 

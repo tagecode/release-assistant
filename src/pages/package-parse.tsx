@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
@@ -31,13 +32,8 @@ interface PackageInfo {
   icon_base64?: string;  // Base64 编码的图标
 }
 
-function permissionLevelLabel(level: string): string {
-  if (level === "dangerous") return "危险权限";
-  if (level === "special") return "特殊权限";
-  return "普通权限";
-}
-
 export function PackageParsePage() {
+  const { t } = useTranslation();
   const [selectedFilePath, setSelectedFilePath] = useState<string>("");
   const [packageInfo, setPackageInfo] = useState<PackageInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,7 +45,7 @@ export function PackageParsePage() {
       const selected = await open({
         multiple: false,
         directory: false,
-        title: "选择 APK/XAPK 文件",
+        title: t("pages.packageParse.selectTitle"),
         filters: [
           {
             name: "Android Package",
@@ -63,7 +59,7 @@ export function PackageParsePage() {
         setPackageInfo(null);
       }
     } catch (error) {
-      console.error("文件选择失败:", error);
+      console.error(t("pages.packageParse.selectFailed"), error);
     }
   };
 
@@ -95,7 +91,7 @@ export function PackageParsePage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      console.error("复制失败:", error);
+      console.error(t("pages.packageParse.copyFailed"), error);
     }
   };
 
@@ -111,10 +107,10 @@ export function PackageParsePage() {
       {/* 页面标题区域 */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">
-          包解析（APK / XAPK）
+          {t("pages.packageParse.title")}
         </h1>
         <p className="text-muted-foreground text-lg">
-          解析 Android 应用包的基本信息、权限与组件
+          {t("pages.packageParse.subtitle")}
         </p>
       </div>
 
@@ -122,7 +118,7 @@ export function PackageParsePage() {
       <div className="rounded-lg border bg-card p-8 shadow-sm">
         <div className="space-y-6">
           <div>
-            <h2 className="text-xl font-semibold mb-4">选择安装包</h2>
+            <h2 className="text-xl font-semibold mb-4">{t("pages.packageParse.selectTitle")}</h2>
             <div className="flex gap-4 items-center flex-wrap">
               <Button
                 onClick={handleSelectFile}
@@ -130,7 +126,7 @@ export function PackageParsePage() {
                 className="gap-2"
               >
                 <FileUp className="h-4 w-4" />
-                选择文件
+                {t("pages.packageParse.selectFile")}
               </Button>
               <Button
                 onClick={handleParsePackage}
@@ -140,12 +136,12 @@ export function PackageParsePage() {
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    解析中...
+                    {t("pages.packageParse.parsing")}
                   </>
                 ) : (
                   <>
                     <PackageSearch className="h-4 w-4" />
-                    包解析
+                    {t("pages.packageParse.parse")}
                   </>
                 )}
               </Button>
@@ -157,7 +153,7 @@ export function PackageParsePage() {
                   className="gap-2"
                 >
                   <X className="h-4 w-4" />
-                  清空
+                  {t("pages.packageParse.clear")}
                 </Button>
               )}
             </div>
@@ -171,7 +167,7 @@ export function PackageParsePage() {
 
           {selectedFilePath && (
             <div className="rounded-md bg-muted p-4">
-              <p className="text-sm text-muted-foreground mb-1">已选择文件：</p>
+              <p className="text-sm text-muted-foreground mb-1">{t("pages.packageParse.selected")}</p>
               <p className="text-sm font-mono break-all">{selectedFilePath}</p>
             </div>
           )}
@@ -182,7 +178,7 @@ export function PackageParsePage() {
       {packageInfo && (
         <div className="rounded-lg border bg-card p-8 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">包信息</h2>
+            <h2 className="text-xl font-semibold">{t("pages.packageParse.infoTitle")}</h2>
             <Button
               onClick={handleCopyJson}
               variant="outline"
@@ -192,12 +188,12 @@ export function PackageParsePage() {
               {copied ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  已复制
+                  {t("pages.packageParse.copied")}
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4" />
-                  复制JSON
+                  {t("pages.packageParse.copyJson")}
                 </>
               )}
             </Button>
@@ -212,11 +208,11 @@ export function PackageParsePage() {
           {/* 应用图标展示 */}
           {packageInfo.icon_base64 && (
             <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-4">应用图标</h3>
+              <h3 className="text-lg font-semibold mb-4">{t("pages.packageParse.appIcon")}</h3>
               <div className="rounded-md border bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 p-6 flex items-center justify-center">
                 <img
                   src={packageInfo.icon_base64}
-                  alt="应用图标"
+                  alt={t("pages.packageParse.appIcon")}
                   className="w-32 h-32 rounded-2xl shadow-lg"
                 />
               </div>
@@ -226,24 +222,24 @@ export function PackageParsePage() {
           {/* 基本信息卡片 */}
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold mb-4">基本信息</h3>
+              <h3 className="text-lg font-semibold mb-4">{t("pages.packageParse.basic")}</h3>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    应用名称
+                    {t("pages.packageParse.appName")}
                   </p>
                   <p className="text-sm break-all">
                     {packageInfo.app_name || packageInfo.package_name}
                   </p>
                   {!packageInfo.app_name && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      未解析到应用名，已回退显示包名
+                      {t("pages.packageParse.fallback")}
                     </p>
                   )}
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    包名
+                    {t("pages.packageParse.packageName")}
                   </p>
                   <p className="font-mono text-sm break-all">
                     {packageInfo.package_name}
@@ -251,19 +247,19 @@ export function PackageParsePage() {
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    版本名称
+                    {t("pages.packageParse.versionName")}
                   </p>
                   <p className="font-mono text-sm">{packageInfo.version_name}</p>
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    版本号
+                    {t("pages.packageParse.versionCode")}
                   </p>
                   <p className="font-mono text-sm">{packageInfo.version_code}</p>
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    文件大小
+                    {t("pages.packageParse.size")}
                   </p>
                   <p className="font-mono text-sm">
                     {packageInfo.file_size_readable}
@@ -271,7 +267,7 @@ export function PackageParsePage() {
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    CPU 架构
+                    {t("pages.packageParse.arch")}
                   </p>
                   {packageInfo.architectures?.length ? (
                     <div className="flex flex-wrap gap-2">
@@ -286,7 +282,7 @@ export function PackageParsePage() {
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      未包含原生库（纯 Java/Kotlin）
+                      {t("pages.packageParse.noNative")}
                     </p>
                   )}
                 </div>
@@ -294,11 +290,11 @@ export function PackageParsePage() {
             </div>
 
             <div>
-              <h3 className="text-lg font-semibold mb-4">SDK 版本</h3>
+              <h3 className="text-lg font-semibold mb-4">{t("pages.packageParse.sdk")}</h3>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    最小 SDK
+                    {t("pages.packageParse.minSdk")}
                   </p>
                   <p className="font-mono text-sm">
                     {packageInfo.min_sdk_version}
@@ -306,7 +302,7 @@ export function PackageParsePage() {
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    目标 SDK
+                    {t("pages.packageParse.targetSdk")}
                   </p>
                   <p className="font-mono text-sm">
                     {packageInfo.target_sdk_version}
@@ -314,7 +310,7 @@ export function PackageParsePage() {
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
-                    编译 SDK
+                    {t("pages.packageParse.compileSdk")}
                   </p>
                   <p className="font-mono text-sm">
                     {packageInfo.compile_sdk_version}
@@ -327,7 +323,7 @@ export function PackageParsePage() {
             {packageInfo.permissions.length > 0 && (
               <div>
                 <h3 className="text-lg font-semibold mb-4">
-                  权限列表 ({packageInfo.permissions.length})
+                  {t("pages.packageParse.permissions", { count: packageInfo.permissions.length })}
                 </h3>
                 <div className="space-y-4">
                   {(packageInfo.permission_groups?.length
@@ -336,7 +332,7 @@ export function PackageParsePage() {
                   ).map((group) => (
                     <div key={group.level} className="rounded-md border p-4">
                       <p className="text-sm font-medium mb-2">
-                        {permissionLevelLabel(group.level)}（{group.permissions.length}）
+                        {t("pages.packageParse.permissionGroup", { label: t(`pages.packageParse.${group.level === "dangerous" ? "dangerous" : group.level === "special" ? "special" : "normal"}`), count: group.permissions.length })}
                       </p>
                       <div className="space-y-2 max-h-60 overflow-y-auto">
                         {group.permissions.map((permission) => (

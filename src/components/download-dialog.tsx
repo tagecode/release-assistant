@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
@@ -28,6 +29,7 @@ interface DownloadDialogProps {
 }
 
 export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogProps) {
+  const { t } = useTranslation();
   const [fileName, setFileName] = useState("");
   const [savePath, setSavePath] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -53,7 +55,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
         setSavePath(filePath);
       }
     } catch (error) {
-      console.error("选择路径失败:", error);
+      console.error(t("pages.download.selectPathFailed"), error);
     }
   };
 
@@ -73,8 +75,8 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
         setShowSuccess(false);
       }, 1500);
     } catch (error) {
-      console.error("保存失败:", error);
-      alert("保存失败: " + error);
+      console.error(t("pages.download.saveFailed"), error);
+      alert(`${t("pages.download.saveFailed")} ${error}`);
     } finally {
       setIsSaving(false);
     }
@@ -98,10 +100,10 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download className="h-5 w-5" />
-            下载文件
+            {t("pages.download.title")}
           </DialogTitle>
           <DialogDescription>
-            选择保存位置并确认文件名
+            {t("pages.download.desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -111,7 +113,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
             <div className="flex justify-center rounded-lg border bg-muted/50 p-4">
               <img
                 src={options.preview}
-                alt="预览"
+                alt={t("pages.download.previewAlt")}
                 className="max-h-32 max-w-full rounded object-contain"
               />
             </div>
@@ -119,14 +121,14 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
 
           {/* 文件名输入 */}
           <div className="space-y-2">
-            <Label htmlFor="filename">文件名</Label>
+            <Label htmlFor="filename">{t("pages.download.fileName")}</Label>
             <div className="flex items-center gap-2">
               <FileImage className="h-4 w-4 text-muted-foreground" />
               <Input
                 id="filename"
                 value={fileName}
                 onChange={(e) => handleFileNameChange(e.target.value)}
-                placeholder="输入文件名"
+                placeholder={t("pages.download.placeholder")}
                 className="flex-1"
               />
             </div>
@@ -134,14 +136,14 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
 
           {/* 保存路径 */}
           <div className="space-y-2">
-            <Label htmlFor="savepath">保存位置</Label>
+            <Label htmlFor="savepath">{t("pages.download.savePath")}</Label>
             <div className="flex items-center gap-2">
               <FolderOpen className="h-4 w-4 text-muted-foreground shrink-0" />
               <Input
                 id="savepath"
-                value={savePath || "未选择保存位置"}
+                value={savePath || t("pages.download.notSelected")}
                 readOnly
-                placeholder="点击选择保存位置"
+                placeholder={t("pages.download.chooseHint")}
                 className="flex-1 text-muted-foreground"
               />
               <Button
@@ -151,7 +153,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
                 onClick={handleSelectPath}
                 className="shrink-0"
               >
-                浏览
+                {t("pages.download.browse")}
               </Button>
             </div>
           </div>
@@ -160,7 +162,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
           {showSuccess && (
             <div className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700 dark:bg-green-950 dark:text-green-400">
               <CheckCircle2 className="h-4 w-4" />
-              文件保存成功！
+              {t("pages.download.success")}
             </div>
           )}
         </div>
@@ -171,7 +173,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
             onClick={() => onOpenChange(false)}
             disabled={isSaving}
           >
-            取消
+            {t("pages.download.cancel")}
           </Button>
           <Button
             onClick={handleDownload}
@@ -181,17 +183,17 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                保存中
+                {t("pages.download.saving")}
               </>
             ) : showSuccess ? (
               <>
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                已保存
+                {t("pages.download.saved")}
               </>
             ) : (
               <>
                 <Download className="mr-2 h-4 w-4" />
-                保存
+                {t("pages.download.save")}
               </>
             )}
           </Button>

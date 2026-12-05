@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -32,13 +33,14 @@ interface IconPackResult {
 }
 
 const PLATFORMS = [
-  { id: "ios", label: "iOS AppIcon", hint: "18 个尺寸 + Contents.json" },
-  { id: "android", label: "Android 资源", hint: "5 密度 + 自适应 + 单色" },
-  { id: "play", label: "Google Play", hint: "512 × 512" },
-  { id: "stores", label: "国内商店", hint: "512 方形 + 圆角" },
+  { id: "ios", labelKey: "pages.icons.ios", hintKey: "pages.icons.iosHint" },
+  { id: "android", labelKey: "pages.icons.android", hintKey: "pages.icons.androidHint" },
+  { id: "play", labelKey: "pages.icons.play", hintKey: "pages.icons.playHint" },
+  { id: "stores", labelKey: "pages.icons.stores", hintKey: "pages.icons.storesHint" },
 ];
 
 export function IconGeneratorPage() {
+  const { t } = useTranslation();
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [background, setBackground] = useState("#0f172a");
   const [outputDir, setOutputDir] = useState("");
@@ -80,18 +82,18 @@ export function IconGeneratorPage() {
       });
       if (typeof selected === "string") setOutputDir(selected);
     } catch (err) {
-      setError(`选择目录失败：${err}`);
+      setError(t("pages.icons.chooseDirError", { message: String(err) }));
     }
   };
 
   const handleGenerate = async () => {
     if (!imageSrc) return;
     if (!outputDir.trim()) {
-      setError("请先选择输出目录");
+      setError(t("pages.icons.needDir"));
       return;
     }
     if (platforms.length === 0) {
-      setError("请至少选择一个平台");
+      setError(t("pages.icons.needPlatform"));
       return;
     }
     setIsGenerating(true);
@@ -116,7 +118,7 @@ export function IconGeneratorPage() {
     try {
       await revealItemInDir(path);
     } catch (err) {
-      setError(`无法打开文件夹：${err}`);
+      setError(t("pages.icons.openError", { message: String(err) }));
     }
   };
 
@@ -125,9 +127,9 @@ export function IconGeneratorPage() {
   return (
     <div className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">应用图标生成</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("pages.icons.title")}</h1>
         <p className="text-lg text-muted-foreground">
-          一次生成 iOS / Android / 商店图标包，可直接导入 Xcode 与 Android Studio
+          {t("pages.icons.subtitle")}
         </p>
       </div>
 
@@ -135,8 +137,8 @@ export function IconGeneratorPage() {
         <div className="space-y-6 lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>图标源文件</CardTitle>
-              <CardDescription>建议 1024 × 1024 或更高，正方形 PNG</CardDescription>
+              <CardTitle>{t("pages.icons.source")}</CardTitle>
+              <CardDescription>{t("pages.icons.sourceHint")}</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8">
@@ -144,18 +146,18 @@ export function IconGeneratorPage() {
                   <div className="space-y-3">
                     <img
                       src={imageSrc}
-                      alt="图标源文件"
+                      alt={t("pages.icons.source")}
                       className="mx-auto h-32 w-32 rounded-lg object-cover shadow-md"
                     />
                     <Label htmlFor="icon-upload" className="cursor-pointer text-sm">
-                      点击更换图标
+                      {t("pages.icons.change")}
                     </Label>
                   </div>
                 ) : (
                   <>
                     <Upload className="mb-4 h-12 w-12 text-muted-foreground" />
                     <Label htmlFor="icon-upload" className="cursor-pointer text-sm">
-                      点击上传图标
+                      {t("pages.icons.upload")}
                     </Label>
                   </>
                 )}
@@ -172,8 +174,8 @@ export function IconGeneratorPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>平台</CardTitle>
-              <CardDescription>至少选择一个</CardDescription>
+              <CardTitle>{t("pages.icons.platforms")}</CardTitle>
+              <CardDescription>{t("pages.icons.platformsDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {PLATFORMS.map((platform) => {
@@ -195,8 +197,8 @@ export function IconGeneratorPage() {
                       {checked && <CheckCircle2 className="h-4 w-4" />}
                     </div>
                     <div className="flex-1">
-                      <div className="text-sm font-medium">{platform.label}</div>
-                      <div className="text-xs text-muted-foreground">{platform.hint}</div>
+                      <div className="text-sm font-medium">{t(platform.labelKey)}</div>
+                      <div className="text-xs text-muted-foreground">{t(platform.hintKey)}</div>
                     </div>
                   </button>
                 );
@@ -206,30 +208,30 @@ export function IconGeneratorPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>输出设置</CardTitle>
+              <CardTitle>{t("pages.icons.output")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="output-dir">输出目录</Label>
+                <Label htmlFor="output-dir">{t("pages.icons.outputDir")}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="output-dir"
                     value={outputDir}
                     onChange={(e) => setOutputDir(e.target.value)}
-                    placeholder="选择或输入目录"
+                    placeholder={t("pages.icons.placeholder")}
                   />
                   <Button type="button" variant="outline" size="icon" onClick={chooseOutputDir}>
                     <FolderOpen className="h-4 w-4" />
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  建议选择空目录；已有同名文件会被覆盖。
+                  {t("pages.icons.warning")}
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <Label htmlFor="background" className="text-sm">
-                  背景色
+                  {t("pages.icons.background")}
                 </Label>
                 <input
                   id="background"
@@ -249,12 +251,12 @@ export function IconGeneratorPage() {
                 {isGenerating ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                    生成中...
+                    {t("pages.icons.generating")}
                   </>
                 ) : (
                   <>
                     <Package className="mr-2 h-4 w-4" />
-                    生成图标包
+                    {t("pages.icons.generate")}
                   </>
                 )}
               </Button>
@@ -275,10 +277,10 @@ export function IconGeneratorPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CheckCircle2 className="h-5 w-5 text-green-600" />
-                    生成完成
+                    {t("pages.icons.complete")}
                   </CardTitle>
                   <CardDescription>
-                    共 {result.files.length} 个文件，已打包为 ZIP
+                    {t("pages.icons.files", { count: result.files.length })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -295,7 +297,7 @@ export function IconGeneratorPage() {
                         variant="outline"
                         onClick={() => reveal(result.output_dir)}
                       >
-                        打开目录
+                        {t("pages.icons.openDir")}
                       </Button>
                     </div>
                   </div>
@@ -333,15 +335,15 @@ export function IconGeneratorPage() {
                     onClick={() => reveal(result.zip_path)}
                   >
                     <FolderOpen className="mr-2 h-4 w-4" />
-                    在文件夹中显示 ZIP
+                    {t("pages.icons.revealZip")}
                   </Button>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle>目录结构</CardTitle>
-                  <CardDescription>保留包名、尺寸和用途，便于直接导入工程</CardDescription>
+                  <CardTitle>{t("pages.icons.structure")}</CardTitle>
+                  <CardDescription>{t("pages.icons.structureDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-xs leading-6">
@@ -355,7 +357,7 @@ icon-pack.zip`}
                   </pre>
                   <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
                     <Smartphone className="h-4 w-4" />
-                    iOS 图标已移除 alpha；Android 自适应图标使用 108dp 画布、72dp 安全区。
+                    {t("pages.icons.iosNote")}
                   </div>
                 </CardContent>
               </Card>
@@ -364,8 +366,8 @@ icon-pack.zip`}
             <Card className="flex min-h-[420px] items-center justify-center">
               <CardContent className="text-center text-muted-foreground">
                 <Package className="mx-auto mb-4 h-16 w-16 opacity-40" />
-                <p>上传图标并选择平台后生成</p>
-                <p className="mt-1 text-sm">会同时生成目录结构和可下载的 ZIP 包</p>
+                <p>{t("pages.icons.empty")}</p>
+                <p className="mt-1 text-sm">{t("pages.icons.emptyHint")}</p>
               </CardContent>
             </Card>
           )}
