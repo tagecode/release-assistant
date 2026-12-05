@@ -545,8 +545,8 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
 
     for png_file in &png_files {
         // 提取文件名（不含路径）
-        let file_name = png_file.split('/').last().unwrap_or("");
-        let file_name = file_name.split('\\').last().unwrap_or(file_name);
+        let file_name = png_file.split('/').next_back().unwrap_or("");
+        let file_name = file_name.split('\\').next_back().unwrap_or(file_name);
 
         // 检查文件名是否以 ic_launcher 开头（不区分大小写）
         if file_name.to_lowercase().starts_with("ic_launcher") {
@@ -568,7 +568,7 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
         for icon_path in &launcher_icons {
             println!("  📖 尝试读取: {}", icon_path);
 
-            match archive.by_name(&icon_path) {
+            match archive.by_name(icon_path) {
                 Ok(mut icon_file) => {
                     let mut icon_data = Vec::new();
                     match icon_file.read_to_end(&mut icon_data) {
@@ -656,8 +656,8 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
             }
 
             // 提取文件名（不含路径，处理 / 和 \ 两种分隔符）
-            let file_name = zip_path.split('/').last().unwrap_or("");
-            let file_name = file_name.split('\\').last().unwrap_or(file_name);
+            let file_name = zip_path.split('/').next_back().unwrap_or("");
+            let file_name = file_name.split('\\').next_back().unwrap_or(file_name);
 
             println!("     - 文件名: '{}'", file_name);
             println!(
@@ -713,7 +713,7 @@ fn extract_app_icon(file_path: &Path) -> Option<String> {
             for zip_path in &icons_in_this_dpi {
                 println!("  📖 尝试读取: {}", zip_path);
 
-                match archive.by_name(&zip_path) {
+                match archive.by_name(zip_path) {
                     Ok(mut icon_file) => {
                         let mut icon_data = Vec::new();
                         match icon_file.read_to_end(&mut icon_data) {
@@ -1157,6 +1157,31 @@ mod hash_tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(info.file_size, 3);
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    #[ignore = "100MB performance benchmark; run with --release"]
+    fn hashes_100mb_under_5s() {
+        let path = std::env::temp_dir().join(format!(
+            "release-assistant-hash-100mb-{}.bin",
+            std::process::id()
+        ));
+        {
+            use std::io::Write;
+            let mut file = std::fs::File::create(&path).unwrap();
+            let chunk = vec![0u8; 8 * 1024 * 1024];
+            for _ in 0..13 {
+                file.write_all(&chunk).unwrap();
+            }
+        }
+        let cancelled = Arc::new(Mutex::new(HashSet::new()));
+        let started = std::time::Instant::now();
+        let info = hash_file_info(path.to_str().unwrap(), "", &cancelled, |_, _| {}).unwrap();
+        let elapsed = started.elapsed();
+        println!("100MB hash took {:?}", elapsed);
+        assert_eq!(info.file_size, 13 * 8 * 1024 * 1024);
+        assert!(elapsed.as_secs_f64() < 5.0, "hash too slow: {elapsed:?}");
         std::fs::remove_file(path).ok();
     }
 

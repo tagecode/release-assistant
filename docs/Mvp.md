@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W5 完成，整体完成度约 **85%**：W1 基线、W2 文件信息/APK 清单、W3 资源表/架构/验签、W4 图片/圆角/图标包、W5 UUID/密码/全量 i18n 已完成；剩余打包、CI 矩阵与发布验收在 W6–W7。
+- 截至 W6 完成，整体完成度约 **95%**：W1–W6 已完成；剩余 20 个真实 APK 回归、Windows 安装包冒烟、两平台手工矩阵与发布说明在 W7。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -186,6 +186,9 @@
 | W6-03 | 打包：macOS `.dmg`、Windows `.msi`/`.exe`；未签名说明；版本 0.1.0；两平台冒烟 | 发布候选 | 安装/启动/核心流程通过；Gatekeeper/SmartScreen 说明 | 1 |
 | W6-04 | 文档：README 快速开始、已知限制、fixtures 来源与许可证、发布检查清单 | 文档 | 新机器按 README 可跑 | 0.5 |
 | — | 缓冲 | — | — | 1.5 |
+
+
+**W6 实施记录（2026-12-05）**：W6-01/02/03/04 完成。CI 补齐四类 job：`frontend`（typecheck/Vitest/build）、`rust`（fmt + `clippy -D warnings` + test）、`oracle`（Android build-tools 校验 fixtures）、`e2e`（Playwright）；新增 tag/workflow_dispatch 触发的 `bundle` matrix（macOS/Windows，上传未签名产物），并修复 6 个既有 clippy 警告。新增 `scripts/make-fixtures.sh` 生成 signed-v2/signed-v3/unsigned/tampered/corrupted/adaptive-icon 六个自建 APK（无第三方内容），`tests/fixtures/apk/README.md` 记录来源/许可/预期字段；Rust fixture 测试覆盖 manifest/resources/v2/v3/拒绝路径。新增 `scripts/verify-fixtures.sh`，CI `oracle` 用 `aapt2 dump badging` + `apksigner verify -v` 交叉验证。性能：新增 ignored `hashes_100mb_under_5s`，本机 release 实测 0.89s（100MB，MD5+SHA-1+SHA-256）；ZIP 路径穿越/压缩比限制已有测试。Playwright 新增 mockIPC 文件信息、包解析、签名三条关键路径，共 10 条。打包：`pnpm tauri build` 本机成功，macOS `.app` 21.00 MiB、`.dmg` 6.81 MiB；`tauri.conf.json` 改用 `pnpm` hooks，identifier 改为 `com.releaseassistant.desktop`。验证：`cargo test --lib` 19 通过 + 1 ignored；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`pnpm typecheck`、`pnpm test` 13、`pnpm build`、Playwright 10 通过。**Gate 缺口**：Windows 安装包未在本机构建/冒烟；20 个真实 APK 回归、两平台手工矩阵、Xcode/Android Studio 图标导入未执行；后端错误文案仍为中文。
 
 **发布 Gate**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归通过；零 P0 缺陷。
 

@@ -1,40 +1,117 @@
 # Release Assistant
 
-Release Assistant - Android APK 处理和开发工具集
+本地优先的 Android 发布辅助工具：解析 APK、校验签名、检查哈希、调整图片、生成应用图标，以及批量生成 UUID / 密码。所有文件都在本机处理，不上传、不联网。
 
-This is a Tauri desktop application that provides various tools for Android APK processing and development.
+## 功能
 
-## Features
+- **文件信息**：文件元数据 + MD5 / SHA-1 / SHA-256，分块计算、进度与取消
+- **包解析**：APK / XAPK 包名、版本、SDK、应用名、真实图标、CPU 架构、权限分组、组件
+- **APK 签名校验**：v1 / v2 / v3 / v3.1 真实验签，v4 仅检测 `.idsig`；证书主题、有效期、算法、SHA-1/SHA-256
+- **图片尺寸**：iOS / Android / Google Play 预设、自定义尺寸、fit / fill / stretch、PNG / JPEG / WebP
+- **图片圆角**：像素 / 百分比 / 圆形、透明或背景色、抗锯齿
+- **图标生成器**：iOS `AppIcon.appiconset`、Android 5 密度 + adaptive + monochrome + `mipmap-anydpi-v26`、Play 512、国内商店 512、ZIP 导出
+- **UUID 生成器**：v4 / v7，批量、大小写、连字符
+- **密码生成器**：长度 / 字符集 / 排除易混字符、每类至少一个、无偏洗牌、熵值强度
+- **中英双语**：跟随系统或手动切换，重启保持
 
-- **文件信息**: 查看文件基本信息和哈希值
-- **包解析**: 解析 Android APK 包信息
-- **APK 签名校验**: 校验 APK 签名(v1/v2/v3/v4)
-- **图片尺寸**: 调整图片尺寸
-- **图片圆角**: 为图片添加圆角效果
-- **APP 图标生成器**: 批量生成多尺寸应用图标
-- **UUID 生成器**: 批量生成 UUID
-- **密码生成器**: 生成安全的随机密码
+## 快速开始
 
-## Development
+前置要求：
 
-## Recommended IDE Setup
+- Node.js 22+、pnpm 10+
+- Rust 1.99.1（仓库内 `rust-toolchain.toml` 已固定）
+- Tauri 2 平台依赖（macOS 需要 Xcode Command Line Tools；Windows 需要 WebView2）
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+```bash
+pnpm install
+pnpm tauri dev
+```
 
-## Development Commands
+只跑前端：
 
-### Frontend (Node.js)
-- `npm run dev` - Start Vite dev server (runs on port 1420)
-- `npm run build` - Build frontend (TypeScript check + Vite build)
-- `npm run preview` - Preview production build
+```bash
+pnpm dev
+```
 
-### Tauri (Full Stack)
-- `npm run tauri dev` - Run full development mode
-- `npm run tauri build` - Build release binary
+## 测试
 
-## Tech Stack
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
 
-- **Frontend**: React 18 + TypeScript + Vite
-- **UI**: shadcn/ui + Tailwind CSS
-- **Backend**: Rust + Tauri 2
-- **Styling**: Tailwind CSS
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+端到端测试使用 Playwright，`mockIPC` 覆盖文件信息与包解析路径：
+
+```bash
+pnpm exec playwright install chromium
+pnpm exec playwright test
+```
+
+100MB 哈希性能基准（release，约 1 秒）：
+
+```bash
+cd src-tauri
+cargo test --release --lib hash_tests::hashes_100mb_under_5s -- --ignored --nocapture
+```
+
+## Fixtures 与官方工具对照
+
+`tests/fixtures/apk/` 内是脚本生成的自建 APK，不包含第三方内容，可直接入库。重新生成需要 Android SDK build-tools 与 JDK：
+
+```bash
+./scripts/make-fixtures.sh
+./scripts/verify-fixtures.sh
+```
+
+`make-fixtures.sh` 使用 `aapt2` 打包、`apksigner` 生成 v2/v3、未签名、篡改、截断和 adaptive-icon 样例；`verify-fixtures.sh` 用 `aapt2 dump badging` 与 `apksigner verify` 核对。CI 的 `oracle` job 会安装 build-tools 并执行同一脚本。
+
+## 打包
+
+```bash
+pnpm tauri build
+```
+
+产物：
+
+- macOS：`src-tauri/target/release/bundle/dmg/*.dmg`
+- Windows：`src-tauri/target/release/bundle/msi/*.msi`、`nsis/*.exe`
+
+当前版本 `0.1.0`，未做代码签名 / 公证：
+
+- macOS 首次打开需右键「打开」，或在「系统设置 → 隐私与安全性」中允许
+- Windows SmartScreen 会提示未知发布者，需「更多信息 → 仍要运行」
+
+CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Windows 未签名产物。
+
+## 已知限制
+
+- 不解析 AAB；AAB 多模块支持在 1.1 范围
+- v4 签名只检测 `.idsig` 存在，不做流式校验
+- XAPK 为兼容保留路径，不作为 MVP 主验收
+- 不批量处理多文件 / 多图；1.1 再扩展
+- 后端错误字符串仍为中文，前端错误码本地化在 W6/W7 收口
+- Linux 仅 CI 编译，未做真机冒烟
+- 未在 Xcode / Android Studio 样例工程中做图标包导入验收
+- 20 个真实 APK 回归矩阵和两平台手工验收仍待发布前完成
+
+## 目录
+
+```text
+src/                 React 前端
+src/locales/         中英文资源
+src-tauri/src/apk/   APK 容器、清单、资源表、签名
+src-tauri/src/images.rs  图片与图标引擎
+tests/               Playwright 与 APK fixtures
+scripts/             fixtures 生成 / 校验脚本
+docs/                PRD、架构、MVP 计划
+```
+
+## 技术栈
+
+React 18 + TypeScript + Vite + Tailwind + shadcn/ui；Rust + Tauri 2；`rusty-axml` / `resand` / `apksig-rs` / `x509-cert` / `image` / `zip`。

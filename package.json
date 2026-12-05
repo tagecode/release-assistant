@@ -11,7 +11,10 @@
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "fixtures": "./scripts/make-fixtures.sh",
+    "verify:fixtures": "./scripts/verify-fixtures.sh"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
