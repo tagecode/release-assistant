@@ -28,7 +28,8 @@
     "select": "选择",
     "cancel": "取消",
     "close": "关闭",
-    "chooseDirectory": "选择目录"
+    "chooseDirectory": "选择目录",
+    "dismiss": "关闭通知"
   },
   "settings": {
     "title": "设置",
@@ -86,7 +87,41 @@
   },
   "errors": {
     "unknown": "发生未知错误",
-    "notTauri": "该功能需要在桌面应用中使用"
+    "notTauri": "该功能需要在桌面应用中使用",
+    "codes": {
+      "FILE_NOT_FOUND": "文件不存在或已被移动",
+      "FILE_IO": "文件读写失败",
+      "FILE_WRITE": "文件写入失败",
+      "HASH_TASK": "哈希计算任务失败",
+      "HASH_STATE": "哈希任务状态异常",
+      "HASH_CANCELLED": "哈希计算已取消",
+      "APK_PARSE": "APK 解析失败",
+      "APK_OPEN": "无法打开 APK 文件",
+      "APK_NOT_ZIP": "文件不是有效的 APK/ZIP",
+      "APK_ENTRY_READ": "读取 APK 内容失败",
+      "APK_ENTRY_MISSING": "APK 缺少必要文件",
+      "APK_SECURITY": "APK 包含不安全的路径",
+      "MANIFEST_PARSE": "AndroidManifest.xml 解析失败",
+      "ARSC_PARSE": "资源表解析失败",
+      "AAB_UNSUPPORTED": "当前版本暂不支持 AAB",
+      "APKS_UNSUPPORTED": "当前版本暂不支持 APKS",
+      "SIGNATURE_TASK": "签名校验任务失败",
+      "SIGNATURE_INVALID": "不是有效的 APK 文件",
+      "SIGNATURE_VERIFY": "签名校验失败",
+      "REPORT_SERIALIZE": "生成报告失败",
+      "PASSWORD_LENGTH": "密码长度必须在 4–128 之间",
+      "PASSWORD_COUNT": "生成数量必须在 1–100 之间",
+      "PASSWORD_CLASSES": "所选字符集无法满足密码规则",
+      "IMAGE_RESIZE": "图片尺寸处理失败",
+      "IMAGE_RADIUS": "图片圆角处理失败",
+      "ICON_PACK": "图标包生成失败",
+      "UUID_GENERATE": "UUID 生成失败",
+      "SETTINGS_PATH": "无法访问配置目录",
+      "SETTINGS_LOAD": "读取设置失败",
+      "SETTINGS_SAVE": "保存设置失败",
+      "STORE_LOCKED": "本地存储暂时不可用",
+      "STORE_KEY_NOT_FOUND": "本地存储中没有该键"
+    }
   },
   "footer": {
     "local": "本地运行 · 无需账号"

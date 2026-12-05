@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import i18n from "@/i18n";
+import { localizeError } from "@/lib/errors";
 import {
   AppSettings,
   DEFAULT_SETTINGS,
@@ -111,7 +112,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     try {
       await saveSettings(next);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      setSaveError(localizeError(error, i18n.t));
     } finally {
       setSaving(false);
     }

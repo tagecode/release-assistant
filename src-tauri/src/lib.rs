@@ -55,12 +55,30 @@ impl Default for AppSettings {
     }
 }
 
+fn with_error_code(code: &str, message: String) -> String {
+    let already_coded = message
+        .split(':')
+        .next()
+        .map(|prefix| {
+            !prefix.is_empty()
+                && prefix
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        })
+        .unwrap_or(false);
+    if already_coded {
+        message
+    } else {
+        format!("{code}: {message}")
+    }
+}
+
 fn settings_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_config_dir()
-        .map_err(|e| format!("无法定位配置目录: {}", e))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("创建配置目录失败: {}", e))?;
+        .map_err(|e| format!("SETTINGS_PATH: 无法定位配置目录: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("SETTINGS_PATH: 创建配置目录失败: {e}"))?;
     Ok(dir.join("settings.json"))
 }
 
@@ -70,16 +88,17 @@ fn load_settings(app: tauri::AppHandle) -> Result<AppSettings, String> {
     if !path.exists() {
         return Ok(AppSettings::default());
     }
-    let raw = std::fs::read_to_string(&path).map_err(|e| format!("读取设置失败: {}", e))?;
-    serde_json::from_str(&raw).map_err(|e| format!("解析设置失败: {}", e))
+    let raw =
+        std::fs::read_to_string(&path).map_err(|e| format!("SETTINGS_LOAD: 读取设置失败: {e}"))?;
+    serde_json::from_str(&raw).map_err(|e| format!("SETTINGS_LOAD: 解析设置失败: {e}"))
 }
 
 #[tauri::command]
 fn save_settings(settings: AppSettings, app: tauri::AppHandle) -> Result<(), String> {
     let path = settings_file(&app)?;
-    let raw =
-        serde_json::to_string_pretty(&settings).map_err(|e| format!("序列化设置失败: {}", e))?;
-    std::fs::write(&path, raw).map_err(|e| format!("保存设置失败: {}", e))
+    let raw = serde_json::to_string_pretty(&settings)
+        .map_err(|e| format!("SETTINGS_SAVE: 序列化设置失败: {e}"))?;
+    std::fs::write(&path, raw).map_err(|e| format!("SETTINGS_SAVE: 保存设置失败: {e}"))
 }
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -262,9 +281,10 @@ pub struct PackageInfo {
 #[tauri::command]
 async fn parse_android_package(file_path: String) -> Result<PackageInfo, String> {
     // 在新线程中执行同步 ZIP 操作，避免阻塞异步运行时
-    tokio::task::spawn_blocking(move || parse_android_package_sync(&file_path))
+    let result = tokio::task::spawn_blocking(move || parse_android_package_sync(&file_path))
         .await
-        .map_err(|e| format!("任务执行失败: {}", e))?
+        .map_err(|e| format!("APK_PARSE: 任务执行失败: {e}"))?;
+    result.map_err(|e| with_error_code("APK_PARSE", e))
 }
 
 fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
@@ -785,6 +805,7 @@ async fn resize_image(
         &output_format,
         quality,
     )
+    .map_err(|e| with_error_code("IMAGE_RESIZE", e))
 }
 
 /// 为图片添加圆角
@@ -808,6 +829,7 @@ async fn add_image_radius(
         &output_format,
         quality.unwrap_or(90),
     )
+    .map_err(|e| with_error_code("IMAGE_RADIUS", e))
 }
 
 /// 生成 iOS / Android / 商店图标包并写入目录
@@ -822,7 +844,8 @@ async fn generate_icon_pack(
         images::generate_icon_pack(&image_base64, &output_dir, &background, &platforms)
     })
     .await
-    .map_err(|e| format!("图标生成任务失败: {e}"))?
+    .map_err(|e| format!("ICON_PACK: 图标生成任务失败: {e}"))?
+    .map_err(|e| with_error_code("ICON_PACK", e))
 }
 
 /// 写入文件到指定路径
@@ -833,15 +856,15 @@ async fn write_file(path: String, contents: Vec<u8>) -> Result<(), String> {
 
     let mut file = File::create(&path)
         .await
-        .map_err(|e| format!("无法创建文件: {}", e))?;
+        .map_err(|e| format!("FILE_WRITE: 无法创建文件: {e}"))?;
 
     file.write_all(&contents)
         .await
-        .map_err(|e| format!("写入文件失败: {}", e))?;
+        .map_err(|e| format!("FILE_WRITE: 写入文件失败: {e}"))?;
 
     file.flush()
         .await
-        .map_err(|e| format!("刷新文件失败: {}", e))?;
+        .map_err(|e| format!("FILE_WRITE: 刷新文件失败: {e}"))?;
 
     Ok(())
 }
@@ -862,7 +885,7 @@ fn generate_uuids(
         let uuid = match version.as_str() {
             "v4" => Uuid::new_v4(),
             "v7" => Uuid::now_v7(),
-            _ => return Err(format!("不支持的 UUID 版本: {}", version)),
+            _ => return Err(format!("UUID_GENERATE: 不支持的 UUID 版本: {version}")),
         };
 
         let mut uuid_string = uuid.to_string();
@@ -1054,7 +1077,7 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
         return Err("FILE_NOT_FOUND: 文件不存在".to_string());
     }
     if path.extension().and_then(|e| e.to_str()) != Some("apk") {
-        return Err("不是有效的 APK 文件".to_string());
+        return Err("SIGNATURE_INVALID: 不是有效的 APK 文件".to_string());
     }
 
     let metadata = std::fs::metadata(&path).map_err(|e| format!("FILE_IO: {e}"))?;
@@ -1067,7 +1090,8 @@ async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, St
 
     let report = tokio::task::spawn_blocking(move || apk::signature::verify(&path))
         .await
-        .map_err(|e| format!("SIGNATURE_TASK: {e}"))??;
+        .map_err(|e| format!("SIGNATURE_TASK: {e}"))?
+        .map_err(|e| with_error_code("SIGNATURE_VERIFY", e))?;
 
     Ok(ApkSignatureResult {
         file_name,
@@ -1101,7 +1125,7 @@ async fn get_store(key: String, store: State<'_, Store>) -> Result<String, Strin
     store
         .get(&key)
         .cloned()
-        .ok_or_else(|| "键不存在".to_string())
+        .ok_or_else(|| "STORE_KEY_NOT_FOUND: 键不存在".to_string())
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,7 +96,7 @@ export function ImageProcessPage() {
       setProcessedImage(result);
     } catch (err) {
       console.error(t("pages.resize.processFailed"), err);
-      setError(err as string);
+      setError(localizeError(err, t));
     } finally {
       setIsProcessing(false);
     }

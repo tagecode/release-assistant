@@ -28,7 +28,8 @@
     "select": "Select",
     "cancel": "Cancel",
     "close": "Close",
-    "chooseDirectory": "Choose directory"
+    "chooseDirectory": "Choose directory",
+    "dismiss": "Dismiss notification"
   },
   "settings": {
     "title": "Settings",
@@ -86,7 +87,41 @@
   },
   "errors": {
     "unknown": "Something went wrong",
-    "notTauri": "This feature is only available in the desktop app"
+    "notTauri": "This feature is only available in the desktop app",
+    "codes": {
+      "FILE_NOT_FOUND": "File not found or has been moved",
+      "FILE_IO": "File read/write failed",
+      "FILE_WRITE": "Failed to write file",
+      "HASH_TASK": "Hash computation failed",
+      "HASH_STATE": "Hash task state is invalid",
+      "HASH_CANCELLED": "Hash computation was cancelled",
+      "APK_PARSE": "Failed to parse APK",
+      "APK_OPEN": "Could not open APK",
+      "APK_NOT_ZIP": "File is not a valid APK/ZIP",
+      "APK_ENTRY_READ": "Failed to read APK entry",
+      "APK_ENTRY_MISSING": "APK is missing a required file",
+      "APK_SECURITY": "APK contains an unsafe path",
+      "MANIFEST_PARSE": "Failed to parse AndroidManifest.xml",
+      "ARSC_PARSE": "Failed to parse resource table",
+      "AAB_UNSUPPORTED": "AAB is not supported in this version",
+      "APKS_UNSUPPORTED": "APKS is not supported in this version",
+      "SIGNATURE_TASK": "Signature verification task failed",
+      "SIGNATURE_INVALID": "Not a valid APK file",
+      "SIGNATURE_VERIFY": "Signature verification failed",
+      "REPORT_SERIALIZE": "Failed to build report",
+      "PASSWORD_LENGTH": "Password length must be between 4 and 128",
+      "PASSWORD_COUNT": "Count must be between 1 and 100",
+      "PASSWORD_CLASSES": "Selected character sets cannot satisfy the password rules",
+      "IMAGE_RESIZE": "Image resize failed",
+      "IMAGE_RADIUS": "Image radius failed",
+      "ICON_PACK": "Icon pack generation failed",
+      "UUID_GENERATE": "UUID generation failed",
+      "SETTINGS_PATH": "Could not access the settings directory",
+      "SETTINGS_LOAD": "Failed to load settings",
+      "SETTINGS_SAVE": "Failed to save settings",
+      "STORE_LOCKED": "Local storage is temporarily unavailable",
+      "STORE_KEY_NOT_FOUND": "The key does not exist in local storage"
+    }
   },
   "footer": {
     "local": "Runs locally · No account"

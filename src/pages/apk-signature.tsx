@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
@@ -94,7 +95,7 @@ export function ApkSignaturePage() {
       setShowAllWarnings(false);
     } catch (err) {
       console.error(t("pages.signature.checkFailed"), err);
-      setError(String(err));
+      setError(localizeError(err, t));
     } finally {
       setIsChecking(false);
     }

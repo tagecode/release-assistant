@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -102,7 +103,7 @@ export function PackageInfoPage() {
       });
       setFileInfo(info);
     } catch (err) {
-      setError(String(err));
+      setError(localizeError(err, t));
     } finally {
       if (activeRequest.current === requestId) {
         activeRequest.current = null;
@@ -119,7 +120,7 @@ export function PackageInfoPage() {
     try {
       await invoke("cancel_hash", { requestId });
     } catch (err) {
-      setError(String(err));
+      setError(localizeError(err, t));
       setCancelling(false);
     }
   };

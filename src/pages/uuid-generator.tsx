@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/components/toast";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +18,7 @@ interface UuidResult {
 
 export function UuidGeneratorPage() {
   const { t } = useTranslation();
+  const toast = useToast();
   const [count, setCount] = useState([1]);
   const [version, setVersion] = useState<UuidVersion>("v4");
   const [uppercase, setUppercase] = useState(false);
@@ -54,6 +57,7 @@ export function UuidGeneratorPage() {
       setTimeout(() => setCopiedIndex(null), 2000);
     } catch (error) {
       console.error(t("pages.uuid.copyFailed"), error);
+      toast(localizeError(error, t), "error");
     }
   };
 
@@ -61,9 +65,10 @@ export function UuidGeneratorPage() {
     const allUuids = results.map((r) => r.uuid).join("\n");
     try {
       await navigator.clipboard.writeText(allUuids);
-      alert(t("pages.uuid.copyAllDone", { count: results.length }));
+      toast(t("pages.uuid.copyAllDone", { count: results.length }), "success");
     } catch (error) {
       console.error(t("pages.uuid.copyFailed"), error);
+      toast(localizeError(error, t), "error");
     }
   };
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export function PackageParsePage() {
       });
       setPackageInfo(info);
     } catch (err) {
-      setError(String(err));
+      setError(localizeError(err, t));
     } finally {
       setLoading(false);
     }

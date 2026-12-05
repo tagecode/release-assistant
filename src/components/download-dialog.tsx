@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Download, FolderOpen, FileImage, CheckCircle2, Loader2 } from "lucide-react";
+import { useToast } from "@/components/toast";
+import { localizeError } from "@/lib/errors";
 
 export interface DownloadOptions {
   fileName: string;
@@ -34,6 +36,8 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
   const [savePath, setSavePath] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   // 当 options 改变时更新文件名
   useEffect(() => {
@@ -56,6 +60,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
       }
     } catch (error) {
       console.error(t("pages.download.selectPathFailed"), error);
+      toast(localizeError(error, t), "error");
     }
   };
 
@@ -63,6 +68,7 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
     if (!options || !savePath) return;
 
     setIsSaving(true);
+    setError(null);
     try {
       await invoke("write_file", {
         path: savePath,
@@ -70,13 +76,15 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
       });
 
       setShowSuccess(true);
+      toast(t("pages.download.saved"), "success");
       setTimeout(() => {
         onOpenChange(false);
         setShowSuccess(false);
       }, 1500);
     } catch (error) {
       console.error(t("pages.download.saveFailed"), error);
-      alert(`${t("pages.download.saveFailed")} ${error}`);
+      setError(localizeError(error, t));
+      toast(localizeError(error, t), "error");
     } finally {
       setIsSaving(false);
     }
@@ -166,6 +174,12 @@ export function DownloadDialog({ open, onOpenChange, options }: DownloadDialogPr
             </div>
           )}
         </div>
+
+        {error && (
+          <p className="px-6 pb-2 text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
 
         <DialogFooter>
           <Button

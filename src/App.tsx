@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import i18n from "@/i18n";
 import { SettingsProvider } from "@/contexts/SettingsContext";
+import { ToastProvider } from "@/components/toast";
 import { Layout } from "@/components/layout";
 import { NavItem } from "@/components/sidebar";
 import { HomePage } from "@/pages/home";
@@ -125,10 +126,12 @@ function App() {
   return (
     <I18nextProvider i18n={i18n}>
       <SettingsProvider>
+          <ToastProvider>
         <BrowserRouter>
           <AppShell />
         </BrowserRouter>
-      </SettingsProvider>
+      </ToastProvider>
+        </SettingsProvider>
     </I18nextProvider>
   );
 }

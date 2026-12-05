@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localizeError } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -108,7 +109,7 @@ export function IconGeneratorPage() {
       });
       setResult(pack);
     } catch (err) {
-      setError(String(err));
+      setError(localizeError(err, t));
     } finally {
       setIsGenerating(false);
     }
