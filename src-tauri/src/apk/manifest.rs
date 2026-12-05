@@ -16,7 +16,8 @@ pub struct ManifestInfo {
     pub target_sdk_version: String,
     pub compile_sdk_version: String,
     pub app_label: Option<String>,
-    pub app_icon_ref: Option<String>,
+    pub app_label_ref: Option<u32>,
+    pub app_icon_ref: Option<u32>,
     pub permissions: Vec<String>,
     pub permission_groups: Vec<PermissionGroup>,
     pub activities: Vec<String>,
@@ -38,6 +39,7 @@ pub fn parse(data: &[u8]) -> Result<ManifestInfo, String> {
     let mut min_sdk_version = String::new();
     let mut target_sdk_version = String::new();
     let mut app_label = None;
+    let mut app_label_ref = None;
     let mut app_icon_ref = None;
 
     if let Some(node) = rusty_axml::find_nodes_by_type(&axml, "manifest")
@@ -67,10 +69,13 @@ pub fn parse(data: &[u8]) -> Result<ManifestInfo, String> {
         .cloned()
     {
         let elem = node.borrow();
-        if let Some(raw) = get_attr(&elem, &["android:label", "label"]) {
+        if let Some(raw) = get_attr_raw(&elem, &["android:label", "label"]) {
             app_label = label_value(&raw);
+            app_label_ref = parse_resource_ref(&raw);
         }
-        app_icon_ref = get_attr(&elem, &["android:icon", "icon"]);
+        if let Some(raw) = get_attr_raw(&elem, &["android:icon", "icon"]) {
+            app_icon_ref = parse_resource_ref(&raw);
+        }
     }
 
     if let Some(node) = rusty_axml::find_nodes_by_type(&axml, "uses-sdk")
@@ -99,6 +104,7 @@ pub fn parse(data: &[u8]) -> Result<ManifestInfo, String> {
         target_sdk_version,
         compile_sdk_version,
         app_label,
+        app_label_ref,
         app_icon_ref,
         permission_groups: group_permissions(&permissions),
         permissions,
@@ -107,6 +113,32 @@ pub fn parse(data: &[u8]) -> Result<ManifestInfo, String> {
         receivers: rusty_axml::get_receivers_names(&axml),
         providers: rusty_axml::get_providers_names(&axml),
     })
+}
+
+fn get_attr_raw(elem: &rusty_axml::parser::XmlElement, names: &[&str]) -> Option<String> {
+    for name in names {
+        if let Some(value) = elem.get_attr(name) {
+            if !value.trim().is_empty() {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn parse_resource_ref(raw: &str) -> Option<u32> {
+    if raw.contains("(type 0x01)") {
+        let hex = raw.rsplit("0x").next()?.trim();
+        return u32::from_str_radix(hex, 16).ok();
+    }
+    let cleaned = clean_attr_value(raw);
+    if let Some(hex) = cleaned.strip_prefix("0x") {
+        return u32::from_str_radix(hex, 16).ok();
+    }
+    if !cleaned.is_empty() && cleaned.chars().all(|c| c.is_ascii_digit()) {
+        return cleaned.parse().ok();
+    }
+    None
 }
 
 fn get_attr(elem: &rusty_axml::parser::XmlElement, names: &[&str]) -> Option<String> {
@@ -284,5 +316,17 @@ mod tests {
             label_value("Release Assistant"),
             Some("Release Assistant".to_string())
         );
+    }
+
+    #[test]
+    fn parses_resource_ids_but_keeps_literal_labels_separate() {
+        assert_eq!(
+            parse_resource_ref("(type 0x01) 0x7f0f0001"),
+            Some(0x7f0f0001)
+        );
+        assert_eq!(parse_resource_ref("0x7f110120"), Some(0x7f110120));
+        assert_eq!(parse_resource_ref("2131623969"), Some(2131623969));
+        assert_eq!(parse_resource_ref("@string/app_name"), None);
+        assert_eq!(parse_resource_ref("Release Assistant"), None);
     }
 }

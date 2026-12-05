@@ -39,7 +39,7 @@
 ### 1.3 MVP 不做（Out of Scope）
 
 - AAB 解析（⚠️ 待决策；如需要，+4 人日）。
-- APK v1 JAR 签名与 v4 `.idsig` 的真实验证（只显示“未验证/未支持”，不伪造结论）。
+- APK v4 `.idsig` 的真实流式验证（只显示“未验证/未支持”，不伪造结论）。
 - iOS IPA、截图处理、提审信息管理、一键体检、敏感词检查、CI 命令行、自动更新、云同步。
 - 批量图片处理、批量文件哈希（1.1 再做；MVP 只做单文件，但保留进度与取消）。
 - 代码签名、公证、商店自动上传。
@@ -77,8 +77,8 @@
 | M0-02 | FR-20 前置 | 设置与持久化 | 语言、默认输出目录、主题（跟随系统/亮/暗）；本地 JSON 持久化；统一 Toast/错误码 | 持久化已完成；统一错误/Toast 待补 | 1 | 重启后设置保持；错误有可读文案 |
 | M0-03 | FR-20 | 中英双语 | i18next + react-i18next；`zh-CN`/`en-US` 资源；系统语言默认、英文回退；设置内即时切换 | 骨架已完成；文案全量扫描待补 | 4 | 切换即时生效；重启保持；无硬编码中文 |
 | M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 90% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
-| M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 50% | 5 | 5 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
-| M1-03 | FR-03 | 签名校验 | v2/v3 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v1/v4 标“未验证” | 10% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
+| M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 80% | 5 | 5 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
+| M1-03 | FR-03 | 签名校验 | v1/v2/v3/v3.1 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v4 仅检测 `.idsig` | 90% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
 | M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 45% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
 | M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 60% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
 | M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 50% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
@@ -101,14 +101,14 @@
 
 | 编号 | 决策 | 确认结果 | 备选与影响 |
 |---|---|---|---|
-| D1 | MVP 范围与周期 | **A. 7 周可发布版**：本文第 3 节，APK only、v2/v3、双语、mac+win | B. 严格 PRD M1：+AAB +v1 +三平台，约 9 周；C. 3 周演示版：只清理现有页面 + APK 只读解析 + 签名标“未验证”，不可对外承诺 |
+| D1 | MVP 范围与周期 | **A. 7 周可发布版**：本文第 3 节，APK only、v1/v2/v3/v3.1、双语、mac+win | B. 严格 PRD M1：+AAB +三平台，约 9 周；C. 3 周演示版：只清理现有页面 + APK 只读解析 + 签名标“未验证”，不可对外承诺 |
 | D2 | AAB 是否进 MVP | **不进**，1.1 做 | 进：+4 人日（protobuf 清单 + base resources + 测试），且需要额外的 AAB fixtures |
 | D3 | 首批发布平台 | **macOS + Windows**；Linux 只跑 CI | 三平台：+1 人日打包/验证；Linux 需额外 WebKitGTK 兼容测试 |
 | D4 | 登录/注册/模板页 | **全部删除** | 保留：需补真实账号/后端，和“本地优先、无账号”的 PRD 冲突，不建议 |
 
 确认时间：2026-12-05。若后续变更 D1/D2，第 5 节需要追加对应任务并顺延周期。
 
-> 签名 v1、批量图片、Linux 实机验收已按“延后”处理；如果这些是硬需求，也属于范围变更，需要一并确认。
+> 批量图片、Linux 实机验收已按“延后”处理；如果这些是硬需求，也属于范围变更，需要一并确认。
 
 ## 5. 开发计划（按周，可执行）
 
@@ -144,10 +144,12 @@
 |---|---|---|---|---|
 | W3-01 | 接 `resand`（或 `abxml`）解析 `resources.arsc`；解析 `application@label` 默认配置字符串；解析 `application@icon` 的 density 路径；adaptive icon XML 取 foreground/background | 应用名 + 真实图标 | 5 个 fixtures 的应用名/图标与 `aapt2`/系统显示一致；无资源时回退包名并提示 | 2 |
 | W3-02 | 架构识别：扫描 `lib/<abi>/*.so`，映射 arm64-v8a/armeabi-v7a/x86/x86_64，输出 32/64 位摘要 | 架构字段 | 含/不含 native 库的 fixtures 结果正确 | 0.5 |
-| W3-03 | 接 `apksig-rs`（先 1 天 spike）：解析 APK Signing Block，验证 v2/v3/v3.1；取证书 subject/issuer/有效期/算法/SHA-1/SHA-256；v1 只标记“未验证”，v4 只检测 `.idsig` | 真实签名结果 | 与 `apksigner verify --print-certs` 对比；未签名/篡改/证书过期 fixture 全部拒绝 | 2.5 |
+| W3-03 | 接 `apksig-rs`（先 1 天 spike）：解析 APK Signing Block，验证 v1/v2/v3/v3.1；取证书 subject/issuer/有效期/算法/SHA-1/SHA-256；v4 只检测 `.idsig` | 真实签名结果 | 与 `apksigner verify --print-certs` 对比；未签名/篡改/证书过期 fixture 全部拒绝 | 2.5 |
 | W3-04 | 更新 `ApkSignatureResult`：`verified`、`scheme`、`certificates[]`、`warnings/errors`；前端展示指纹、有效期、debug/release 提示；删除“已签名/签名无效”的模糊文案 | 签名页 | UI 不再把 present 当 verified；错误可定位 | 1 |
 
-**周 Gate**：签名结论零假阳性；v2/v3 通过与 `apksigner` 一致；应用名/图标不再靠文件名猜测。
+**周 Gate**：签名结论零假阳性；v1/v2/v3/v3.1 通过与 `apksigner` 一致；应用名/图标不再靠文件名猜测。
+
+**W3 实施记录（2026-12-05）**：W3-01/02/03/04 代码完成。`resources.rs` 用 resand 解析 `resources.arsc`，按默认 locale/最高密度解析 label/icon；adaptive icon 用 resand XMLTree 读取 `foreground`，真实 APK `res/BW.xml` 解析到 `res/5c.webp`；`manifest.rs` 保留资源 ID，不再把 ID 当文本。`signature.rs` 用 apksig-rs 完成 v1/v2/v3/v3.1 验签与证书解析，v4 仅检测 `.idsig`；UI 区分 present/verified，展示 SHA-1/SHA-256、有效期、算法、debug 证书。架构扫描 `lib/<abi>`。本机双 APK 验收：`com.heytap.market` label `App Market`、icon `r/au/ic_launcher_nearme_market.png`、arch `arm64-v8a`、v1/v2/v3 verified；`com.tagecode.biushow` label `BiuShow`、adaptive foreground `res/5c.webp`、arch `arm64-v8a/armeabi-v7a/x86/x86_64`、v2 verified；证书 SHA-1/SHA-256 与 `apksigner --print-certs` 完全一致。验证：`cargo test --lib` 9、`pnpm typecheck`、`pnpm test` 12、`pnpm build`、Playwright 5 通过；`cargo clippy` 仅既有警告。**Gate 缺口**：未签名/篡改/证书过期 fixtures 与 5-fixture 矩阵仍在 W6。
 
 ### 第 4 周：图片尺寸、圆角、图标生成器
 

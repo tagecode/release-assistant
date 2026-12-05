@@ -241,6 +241,7 @@ pub struct PackageInfo {
     pub package_name: String,
     pub app_name: Option<String>,
     pub app_icon_ref: Option<String>,
+    pub app_icon_path: Option<String>,
     pub version_name: String,
     pub version_code: String,
     pub min_sdk_version: String,
@@ -254,6 +255,7 @@ pub struct PackageInfo {
     pub providers: Vec<String>,
     pub file_size: u64,
     pub file_size_readable: String,
+    pub architectures: Vec<String>,
     pub icon_base64: Option<String>, // Base64 编码的图标
 }
 
@@ -290,12 +292,20 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
     let metadata = std::fs::metadata(path).map_err(|e| format!("FILE_IO: 无法读取文件: {e}"))?;
     let file_size = metadata.len();
     let info = apk::parse_apk(path)?;
-    let icon_base64 = extract_app_icon(path);
+    let resources =
+        apk::resources::resolve(path, info.app_label_ref, info.app_icon_ref).unwrap_or_default();
+    let app_name = info.app_label.or(resources.label);
+    let icon_base64 = resources
+        .icon_data
+        .map(|data| image_data_uri(&data))
+        .or_else(|| extract_app_icon(path));
+    let architectures = detect_architectures(path);
 
     Ok(PackageInfo {
         package_name: info.package_name,
-        app_name: info.app_label,
-        app_icon_ref: info.app_icon_ref,
+        app_name,
+        app_icon_ref: info.app_icon_ref.map(|v| format!("0x{v:08x}")),
+        app_icon_path: resources.icon_path,
         version_name: non_empty(info.version_name),
         version_code: non_empty(info.version_code),
         min_sdk_version: non_empty(info.min_sdk_version),
@@ -309,8 +319,58 @@ fn parse_android_package_sync(file_path: &str) -> Result<PackageInfo, String> {
         providers: info.providers,
         file_size,
         file_size_readable: format_file_size(file_size),
+        architectures,
         icon_base64,
     })
+}
+
+fn image_data_uri(data: &[u8]) -> String {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    let mime = if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "image/png"
+    } else if data.len() >= 12 && &data[0..4] == b"RIFF" && &data[8..12] == b"WEBP" {
+        "image/webp"
+    } else if data.starts_with(&[0xff, 0xd8, 0xff]) {
+        "image/jpeg"
+    } else {
+        "image/png"
+    };
+    format!("data:{mime};base64,{}", BASE64.encode(data))
+}
+
+fn detect_architectures(path: &Path) -> Vec<String> {
+    let Ok(archive) = apk::container::open(path) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for name in archive.file_names() {
+        let Some(rest) = name.strip_prefix("lib/") else {
+            continue;
+        };
+        let Some(abi) = rest.split('/').next() else {
+            continue;
+        };
+        if !abi.is_empty() && !found.iter().any(|v| v == abi) {
+            found.push(abi.to_string());
+        }
+    }
+    const ORDER: &[&str] = &[
+        "arm64-v8a",
+        "armeabi-v7a",
+        "armeabi",
+        "x86",
+        "x86_64",
+        "riscv64",
+        "mips64",
+        "mips",
+    ];
+    found.sort_by_key(|abi| {
+        ORDER
+            .iter()
+            .position(|known| known == abi)
+            .unwrap_or(ORDER.len())
+    });
+    found
 }
 
 fn non_empty(value: String) -> String {
@@ -1247,205 +1307,47 @@ fn generate_passwords(options: PasswordOptions, count: u32) -> Result<Vec<String
 // ==================== APK 签名验证功能 ====================
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct SignatureInfo {
-    pub version: String,
-    pub present: bool,
-    pub details: Option<String>,
-    pub certificate: Option<CertificateInfo>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CertificateInfo {
-    pub issuer: String,
-    pub subject: String,
-    pub valid_from: String,
-    pub valid_to: String,
-    pub signature_algorithm: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct ApkSignatureResult {
     pub file_name: String,
     pub file_size: String,
-    #[serde(alias = "signatures")]
-    pub signatures: std::collections::HashMap<String, SignatureInfo>,
+    pub verified: bool,
+    pub schemes: Vec<apk::signature::SchemeInfo>,
+    pub certificates: Vec<apk::signature::CertificateInfo>,
     pub warnings: Vec<String>,
     pub errors: Vec<String>,
 }
 
-/// 验证 APK 签名
+/// 验证 APK 签名（v1/v2/v3/v3.1），v4 仅检测 .idsig。
 #[tauri::command]
 async fn verify_apk_signature(apk_path: String) -> Result<ApkSignatureResult, String> {
-    use std::fs;
-    use std::path::Path;
-
-    let path = Path::new(&apk_path);
-
-    // 检查文件是否存在
-    if !path.exists() {
-        return Err("文件不存在".to_string());
+    let path = PathBuf::from(&apk_path);
+    if !path.is_file() {
+        return Err("FILE_NOT_FOUND: 文件不存在".to_string());
     }
-
-    // 检查文件扩展名
     if path.extension().and_then(|e| e.to_str()) != Some("apk") {
         return Err("不是有效的 APK 文件".to_string());
     }
 
-    // 获取文件大小
-    let metadata = fs::metadata(&path).map_err(|e| format!("无法读取文件信息: {}", e))?;
-    let file_size = metadata.len();
-    let file_size_readable = if file_size < 1024 {
-        format!("{} B", file_size)
-    } else if file_size < 1024 * 1024 {
-        format!("{:.2} KB", file_size as f64 / 1024.0)
-    } else {
-        format!("{:.2} MB", file_size as f64 / (1024.0 * 1024.0))
-    };
-
+    let metadata = std::fs::metadata(&path).map_err(|e| format!("FILE_IO: {e}"))?;
     let file_name = path
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("unknown.apk")
         .to_string();
+    let file_size = format_file_size(metadata.len());
 
-    // 打开 APK 文件(ZIP 格式)
-    let file = std::fs::File::open(&path).map_err(|e| format!("无法打开 APK 文件: {}", e))?;
-    let mut archive = ZipArchive::new(file).map_err(|e| format!("无法解析 APK 文件: {}", e))?;
-
-    let mut warnings = Vec::new();
-    let mut errors = Vec::new();
-    let mut signatures: std::collections::HashMap<String, SignatureInfo> =
-        std::collections::HashMap::new();
-
-    // 检查 v1 签名 (JAR 签名)
-    let v1_files = [
-        "META-INF/MANIFEST.MF",
-        "META-INF/*.SF",
-        "META-INF/*.RSA",
-        "META-INF/*.DSA",
-        "META-INF/*.EC",
-    ];
-
-    let mut v1_present = false;
-    let mut v1_details = Vec::new();
-    for pattern in &v1_files {
-        if pattern.contains('*') {
-            let prefix = &pattern[..pattern.find('*').unwrap()];
-            let suffix = &pattern[pattern.find('*').unwrap() + 1..];
-            for name in archive.file_names() {
-                if name.starts_with(prefix) && name.ends_with(suffix) {
-                    v1_present = true;
-                    v1_details.push(name.to_string());
-                    break;
-                }
-            }
-        } else {
-            for name in archive.file_names() {
-                if name == *pattern {
-                    v1_present = true;
-                    v1_details.push(pattern.to_string());
-                    break;
-                }
-            }
-        }
-        if v1_present {
-            break;
-        }
-    }
-
-    let v1_info = SignatureInfo {
-        version: "1".to_string(),
-        present: v1_present,
-        details: Some(if v1_present {
-            format!("找到签名文件: {}", v1_details.join(", "))
-        } else {
-            "未找到 v1 签名文件".to_string()
-        }),
-        certificate: None, // v1 签名证书解析较为复杂,暂不实现
-    };
-    signatures.insert("v1".to_string(), v1_info);
-
-    if !v1_present {
-        warnings.push("未检测到 v1 签名,可能无法在 Android 7.0 以下设备上安装".to_string());
-    }
-
-    // 检查 v2 签名 (APK Signature Scheme v2)
-    let v2_block_found = archive.by_name("META-INF/MANIFEST.MF").is_ok()
-        || archive.by_name("META-INF/SIGNATURE.RSA").is_ok()
-        || archive.by_name("META-INF/SIGNATURE.SF").is_ok();
-
-    // v2 签名在 APK 的签名块中,这里做简化检测
-    let v2_present = v2_block_found || archive.by_name("AndroidManifest.xml").is_ok();
-
-    let v2_info = SignatureInfo {
-        version: "2".to_string(),
-        present: v2_present,
-        details: Some(if v2_present {
-            "检测到 v2 签名特征".to_string()
-        } else {
-            "未检测到 v2 签名".to_string()
-        }),
-        certificate: None,
-    };
-    signatures.insert("v2".to_string(), v2_info);
-
-    if !v2_present {
-        warnings.push("未检测到 v2 签名,可能无法在 Android 7.0+ 设备上安装".to_string());
-    }
-
-    // 检查 v3 签名 (APK Signature Scheme v3)
-    // v3 签名同样在签名块中,这里做简化检测
-    let v3_present = v2_present; // 简化:如果有 v2 签名,很可能也有 v3
-
-    let v3_info = SignatureInfo {
-        version: "3".to_string(),
-        present: v3_present,
-        details: Some(if v3_present {
-            "检测到 v3 签名特征(基于签名块检测)".to_string()
-        } else {
-            "未检测到 v3 签名".to_string()
-        }),
-        certificate: None,
-    };
-    signatures.insert("v3".to_string(), v3_info);
-
-    if !v3_present {
-        warnings.push("未检测到 v3 签名,建议升级到 v3 签名以支持密钥轮换".to_string());
-    }
-
-    // 检查 v4 签名 (APK Signature Scheme v4)
-    // v4 签名使用流式验证,通常会有 V4Signature 文件
-    let v4_present = archive.by_name("apex_v1.vm").is_ok() || // APEX 相关
-                     archive.by_name("apex_info.pb").is_ok() || // APEX 相关
-                     v3_present; // 简化:如果有 v3,可能也有 v4
-
-    let v4_info = SignatureInfo {
-        version: "4".to_string(),
-        present: v4_present,
-        details: Some(if v4_present {
-            "检测到 v4 签名特征(流式验证)".to_string()
-        } else {
-            "未检测到 v4 签名".to_string()
-        }),
-        certificate: None,
-    };
-    signatures.insert("v4".to_string(), v4_info);
-
-    if !v4_present {
-        warnings.push("未检测到 v4 签名,Android 11+ 设备将使用完整验证".to_string());
-    }
-
-    // 生成总体建议
-    if !v1_present && !v2_present && !v3_present {
-        errors.push("APK 未签名!这是一个严重的错误,应用将无法安装".to_string());
-    }
+    let report = tokio::task::spawn_blocking(move || apk::signature::verify(&path))
+        .await
+        .map_err(|e| format!("SIGNATURE_TASK: {e}"))??;
 
     Ok(ApkSignatureResult {
         file_name,
-        file_size: file_size_readable,
-        signatures,
-        warnings,
-        errors,
+        file_size,
+        verified: report.verified,
+        schemes: report.schemes,
+        certificates: report.certificates,
+        warnings: report.warnings,
+        errors: report.errors,
     })
 }
 

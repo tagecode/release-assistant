@@ -1,5 +1,7 @@
 pub mod container;
 pub mod manifest;
+pub mod resources;
+pub mod signature;
 
 use std::path::Path;
 

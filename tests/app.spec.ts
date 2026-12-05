@@ -41,3 +41,11 @@ test("renders the file info and package parse tools", async ({ page }) => {
     page.getByRole("heading", { name: /包解析/ }),
   ).toBeVisible();
 });
+
+
+test("renders the signature verifier without invoking the backend", async ({ page }) => {
+  await page.goto("/apk-signature");
+  await expect(page.getByRole("heading", { name: "APK 签名校验" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /选择 APK 文件/ })).toBeVisible();
+  await expect(page.getByText("校验结果")).toBeVisible();
+});

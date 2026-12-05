@@ -13,6 +13,8 @@ interface PackageInfo {
   package_name: string;
   app_name?: string;
   app_icon_ref?: string;
+  app_icon_path?: string;
+  architectures?: string[];
   permission_groups?: PermissionGroup[];
   version_name: string;
   version_code: string;
@@ -231,8 +233,13 @@ export function PackageParsePage() {
                     应用名称
                   </p>
                   <p className="text-sm break-all">
-                    {packageInfo.app_name || "未解析（资源引用）"}
+                    {packageInfo.app_name || packageInfo.package_name}
                   </p>
+                  {!packageInfo.app_name && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      未解析到应用名，已回退显示包名
+                    </p>
+                  )}
                 </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
@@ -261,6 +268,27 @@ export function PackageParsePage() {
                   <p className="font-mono text-sm">
                     {packageInfo.file_size_readable}
                   </p>
+                </div>
+                <div className="rounded-md border p-4">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">
+                    CPU 架构
+                  </p>
+                  {packageInfo.architectures?.length ? (
+                    <div className="flex flex-wrap gap-2">
+                      {packageInfo.architectures.map((abi) => (
+                        <span
+                          key={abi}
+                          className="rounded bg-muted px-2 py-1 font-mono text-xs"
+                        >
+                          {abi}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      未包含原生库（纯 Java/Kotlin）
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
