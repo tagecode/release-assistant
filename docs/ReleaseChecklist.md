@@ -2,15 +2,15 @@
 
 ## Automated gates
 
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
-- [ ] `pnpm build`
-- [ ] `pnpm exec playwright test`
-- [ ] `cd src-tauri && cargo fmt --check`
-- [ ] `cd src-tauri && cargo clippy --all-targets -- -D warnings`
-- [ ] `cd src-tauri && cargo test`
+- [x] `pnpm typecheck`
+- [x] `pnpm test`
+- [x] `pnpm build`
+- [x] `pnpm exec playwright test`
+- [x] `cd src-tauri && cargo fmt --check`
+- [x] `cd src-tauri && cargo clippy --all-targets -- -D warnings`
+- [x] `cd src-tauri && cargo test`
 - [ ] `cd src-tauri && cargo test --release --lib hash_tests::hashes_100mb_under_5s -- --ignored`
-- [ ] `./scripts/verify-fixtures.sh`
+- [x] `./scripts/verify-fixtures.sh`
 - [ ] GitHub Actions `frontend`, `rust`, `oracle`, `e2e` all green
 
 ## Manual smoke
@@ -27,14 +27,14 @@
 
 ## Regression
 
-- [ ] 20 real APKs: package/version/SDK/permissions match `aapt2`
-- [ ] Signature SHA-1/SHA-256 match `apksigner verify --print-certs`
+- [x] 20 real APKs: package/version/SDK/permissions match `aapt2`
+- [x] Signature SHA-1/SHA-256 match `apksigner verify --print-certs`
 - [ ] No P0 defects; P1 issues documented in release notes
 
 ## Distribution
 
-- [ ] Version bumped in `package.json` and `src-tauri/tauri.conf.json`
-- [ ] README known limitations current
-- [ ] macOS Gatekeeper and Windows SmartScreen instructions included
+- [x] Version 0.1.0 consistent in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
+- [x] README known limitations current
+- [x] macOS Gatekeeper and Windows SmartScreen instructions included
 - [ ] Artifacts uploaded from the `bundle` CI job
-- [ ] Release notes list new features, fixes, and known issues
+- [x] Release notes list new features, fixes, and known issues（`docs/ReleaseNotes.md`）

@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W7-05，**开发完成度约 95%，发布验收完成度约 97%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；Android 图标包样例工程构建通过，iOS 图标集 actool 资源校验通过（用户 2026-12-06 接受资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘空间不再作为 Gate）；1GB 哈希、取消与中文/空格/长路径通过。发布 Gate 仍缺两平台核心流程手工矩阵与发布前真人视觉走查。
+- 截至 W7-06，**开发完成度约 95%，发布验收完成度约 98%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；Android 图标包样例工程构建通过，iOS 图标集 actool 资源校验通过（用户 2026-12-06 接受资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘空间不再作为 Gate）；1GB 哈希、取消与中文/空格/长路径通过。发布 Gate 仅剩 tag CI 产物复核、两平台核心流程手工矩阵与发布前真人视觉走查。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -202,6 +202,8 @@
 
 **W7-05 实施记录（2026-12-06）**：后端新增 `with_error_code` 统一前缀，设置、APK 解析、图片、图标包、UUID、签名、文件写入、本地存储的用户可见错误均带 `CODE:`；前端新增 `src/lib/errors.ts`（解析 `CODE: detail`、映射 `errors.codes.*`，未知错误回退 `errors.unknown`），32 个错误码补齐中英文文案。新增 `ToastProvider` 并挂载到 App，下载弹窗与 UUID 页面改用 Toast，删除 `alert`；文件信息、包解析、签名、尺寸、圆角、图标、设置保存的原始错误改为本地化文案，技术 detail 只进 console。错误映射单测 5 个，Vitest 18 通过；Playwright 10 通过（含两语言全路由无 `pages.` 裸键、无中文 UI）；`cargo test --lib` 21 通过 + 3 ignored，clippy/fmt/typecheck/build 通过。**边界**：后端 detail 仍是中文技术串（不直接展示）；真人视觉走查并入 W7-06 发布前清单。
 
+**W7-06 实施记录（2026-12-06）**：确认 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 版本均为 `0.1.0`；新增 `docs/ReleaseNotes.md`（功能、验证、已知限制、升级说明），README 更新已知限制并链接发布说明；ReleaseChecklist 同步本地已完成项。打 annotated tag `v0.1.0` 并推送，触发 CI `bundle` 重新构建 macOS/Windows 未签名安装包并执行安装/启动冒烟。tag CI 结果与产物下载留在发布 Gate 复核。
+
 **发布 Gate**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归通过；零 P0 缺陷。
 
 ### 第 7 周：发布缓冲（2.5 天）
@@ -217,7 +219,7 @@
 | W7-03 | 将导出的 iOS/Android 图标包导入 Xcode/Android Studio 样例工程 | 已完成 2026-12-06（iOS 按 actool 资源级验收）：Android 样例构建通过；iOS actool 零资源告警、全部无 alpha；完整 Xcode 工程因 runtime/磁盘限制经用户确认豁免 |
 | W7-04 | 1GB 文件哈希与取消、长路径/中文路径/空格路径 | 已完成 2026-12-06：1GiB release 13.20s，SHA-256 与 `shasum` 一致；64MB 处取消成功；中文/空格/长路径测试通过 |
 | W7-05 | 错误码/Toast 收口、后端错误文案本地化、中英文人工走查 | 已完成 2026-12-06（自动化）：32 个错误码中英文映射；Toast/统一错误组件；两语言全路由扫描无裸键/中文；真人视觉走查并入 W7-06 发布前检查 |
-| W7-06 | 版本号、README 已知限制、发布说明、tag | 产物、版本与说明一致 |
+| W7-06 | 版本号、README 已知限制、发布说明、tag | 已完成 2026-12-06：版本 0.1.0 三处一致；README/ReleaseNotes/Checklist 更新；tag `v0.1.0` |
 
 **发布 Gate（更新）**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归 0 差异；图标包可导入；1GB/取消通过；零 P0 缺陷。
 

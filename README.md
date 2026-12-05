@@ -93,7 +93,7 @@ pnpm tauri build
 - macOS：`src-tauri/target/release/bundle/dmg/*.dmg`
 - Windows：`src-tauri/target/release/bundle/msi/*.msi`、`nsis/*.exe`
 
-当前版本 `0.1.0`，未做代码签名 / 公证：
+当前版本 `0.1.0`，未做代码签名 / 公证（发布说明见 [docs/ReleaseNotes.md](docs/ReleaseNotes.md)）：
 
 - macOS 首次打开需右键「打开」，或在「系统设置 → 隐私与安全性」中允许
 - Windows SmartScreen 会提示未知发布者，需「更多信息 → 仍要运行」
@@ -106,7 +106,7 @@ CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Wi
 - v4 签名只检测 `.idsig` 存在，不做流式校验
 - XAPK 为兼容保留路径，不作为 MVP 主验收
 - 不批量处理多文件 / 多图；1.1 再扩展
-- 后端错误字符串仍为中文，前端错误码本地化在 W7 收口
+- 后端技术错误详情仍为中文，仅用于诊断；界面按错误码显示中英文文案
 - Linux 仅 CI 编译，未做真机冒烟
 - Android 图标包已在最小样例工程通过 `assembleDebug`；iOS 图标集通过 `actool` 资源校验（资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘限制豁免）
 - 两平台核心流程手工矩阵仍待发布前完成
