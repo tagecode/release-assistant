@@ -136,7 +136,7 @@
 
 **周 Gate**：对 `fixtures/apk/*.apk` 输出稳定 JSON；包名/版本/SDK/权限与 `aapt2` 一致；应用名和图标仍可暂用 fallback，但不得伪造。
 
-**W2 实施记录（2026-12-05）**：W2-01/02/03 代码完成。`get_file_info` 改为 `spawn_blocking` + 8MB 分块 + `hash-progress` 事件 + `cancel_hash`；新增 `src-tauri/src/apk/{mod,container,manifest}.rs`，容器层限制条目数/单条大小/总量/压缩比并拒绝路径穿越，manifest 层输出包名、版本、SDK、label/icon 引用与权限分组；`PackageInfo` 新增 `app_name`、`app_icon_ref`、`permission_groups`，AAB/APKS 明确返回不支持；前端文件信息页接入进度/取消/修改时间，包解析页展示应用名与分组权限并移除 AAB 入口。验证：`pnpm typecheck`、`pnpm test`（12）、`pnpm build`、`cargo fmt --check`、`cargo test --lib`（8）、`pnpm exec playwright test`（4）通过。另用两个本机 APK 做了冒烟：包名/版本/SDK/权限可解析，`application@label` 正确识别为未解析资源引用而非伪造明文。**Gate 缺口**：本机无 `aapt2`/`apksigner`，5 个 fixtures 的官方工具对比顺延到 W6 CI；应用名/图标真实解析在 W3。
+**W2 实施记录（2026-12-05）**：W2-01/02/03 代码完成。`get_file_info` 改为 `spawn_blocking` + 8MB 分块 + `hash-progress` 事件 + `cancel_hash`；新增 `src-tauri/src/apk/{mod,container,manifest}.rs`，容器层限制条目数/单条大小/总量/压缩比并拒绝路径穿越，manifest 层输出包名、版本、SDK、label/icon 引用与权限分组；`PackageInfo` 新增 `app_name`、`app_icon_ref`、`permission_groups`，AAB/APKS 明确返回不支持；前端文件信息页接入进度/取消/修改时间，包解析页展示应用名与分组权限并移除 AAB 入口。验证：`pnpm typecheck`、`pnpm test`（12）、`pnpm build`、`cargo fmt --check`、`cargo test --lib`（8）、`pnpm exec playwright test`（4）通过。另用两个本机 APK 做了冒烟：包名/版本/SDK/权限可解析，`application@label` 正确识别为未解析资源引用而非伪造明文。**官方工具验收（2026-12-05）**：使用 Android SDK Build-Tools 36.0.0 的 `aapt2 2.20` 与 `apksigner 0.9`，对本机两个真实 APK 做对比：`com.heytap.market` 的 package/version/minSdk/targetSdk/compileSdk 与 96 个权限（去重后）全部一致；`com.tagecode.biushow` 的对应字段与 9 个权限全部一致。`application@label` 仍是资源引用（本阶段不伪造），真实解析在 W3；两包分别覆盖 v1/v2/v3 与 v2-only，可作为 W3 签名样本。5 个 fixtures 的 CI matrix 仍在 W6。
 
 ### 第 3 周：应用名/图标/架构 + 签名校验
 
