@@ -11,7 +11,7 @@
 - [x] `cd src-tauri && cargo test`
 - [ ] `cd src-tauri && cargo test --release --lib hash_tests::hashes_100mb_under_5s -- --ignored`
 - [x] `./scripts/verify-fixtures.sh`
-- [ ] GitHub Actions `frontend`, `rust`, `oracle`, `e2e` all green
+- [x] GitHub Actions `frontend`, `rust`, `oracle`, `e2e` all green（tag run 47548839689 六个 job 全绿）
 
 ## Manual smoke
 
@@ -36,5 +36,5 @@
 - [x] Version 0.1.0 consistent in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`
 - [x] README known limitations current
 - [x] macOS Gatekeeper and Windows SmartScreen instructions included
-- [ ] Artifacts uploaded from the `bundle` CI job
+- [x] Artifacts uploaded from the `bundle` CI job（macOS 6,785,691 B；Windows 11,474,150 B）
 - [x] Release notes list new features, fixes, and known issues（`docs/ReleaseNotes.md`）
