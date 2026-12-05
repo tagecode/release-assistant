@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 当前代码整体完成度约 **35%**：页面框架和部分工具可用，但 APK 解析是浅层实现，签名校验是启发式判断（会误报“已验证”），UUID v7 是假的，图标生成器只是通用缩放。
+- 截至 W4 完成，整体完成度约 **75%**：W1 基线、W2 文件信息/APK 清单、W3 资源表/架构/验签、W4 图片/圆角/图标包已完成；剩余 UUID v7、密码生成、全量 i18n、打包与 CI 验收在 W5–W7。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -45,7 +45,7 @@
 - 代码签名、公证、商店自动上传。
 - 账号、登录、注册、用户管理、仪表盘。
 
-## 2. 当前实现基线（事实）
+## 2. 启动时实现基线（W1 前事实，供对照）
 
 | 模块 | 已有 | 主要缺口 | 结论 |
 |---|---|---|---|
@@ -81,9 +81,9 @@
 | M1-03 | FR-03 | 签名校验 | v1/v2/v3/v3.1 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v4 仅检测 `.idsig` | 90% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
 | M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 45% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
 | M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 60% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
-| M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 50% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
-| M3-02 | FR-07 | 图片圆角 | 单图；像素/百分比圆角；圆形；透明或指定背景色；抗锯齿；PNG alpha 保留 | 45% | 1 | 四角平滑；圆形无锯齿；JPEG 背景正确 |
-| M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 25% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；可直接入工程 |
+| M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 95% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
+| M3-02 | FR-07 | 图片圆角 | 单图；像素/百分比圆角；圆形；透明或指定背景色；抗锯齿；PNG alpha 保留 | 95% | 1 | 四角平滑；圆形无锯齿；JPEG 背景正确 |
+| M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 90% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；可直接入工程 |
 | M4-01 | 非功能 | 测试、CI、打包 | Rust 单测/集成 fixtures；Vitest 组件测试；Playwright mockIPC E2E；macOS+Windows 打包；CI 矩阵 | 10% | 3 | CI 全绿；两平台安装包可启动；性能达标 |
 
 功能实现合计约 **27 人日**；加上测试、联调、打包与缓冲约 5.5 人日，总计约 **32.5 人日**。按单人 5 天/周约 **6.5 周**，排期 **7 周**（含 2.5 天缓冲）。
@@ -160,6 +160,8 @@
 | W4-03 | 图标引擎：源图 1024；iOS 无 alpha 1024 + 全尺寸 `AppIcon.appiconset`/`Contents.json`；Android legacy 5 密度 + round；adaptive 108dp/72dp 安全区 + `mipmap-anydpi-v26` XML + monochrome；Play 512；ZIP/目录导出 | FR-08 | 解压后目录树、尺寸、XML、JSON 全部正确；Xcode/Android Studio 可直接导入 | 3.5 |
 
 **周 Gate**：生成的图标包在样例 Android/iOS 工程中无警告导入；图片输出尺寸与命名可复现。
+
+**W4 实施记录（2026-12-05）**：W4-01/02/03 代码完成。新增 `src-tauri/src/images.rs` 统一图片引擎：`resize` 支持 fit/fill/stretch、PNG/JPEG/WebP 与 JPEG 质量；`radius` 支持像素/百分比/圆形、透明或指定背景色、16 采样抗锯齿；`generate_icon_pack` 生成 iOS 18 项 `AppIcon.appiconset/Contents.json`（iPhone/iPad/ios-marketing，1024 去 alpha）、Android 5 密度 legacy + round + 108dp adaptive foreground/monochrome + `mipmap-anydpi-v26` XML + `values` 背景色、Google Play 512、国内商店 512 方形/圆角，并输出 `icon-pack.zip`。`lib.rs` 将旧 `generate_app_icons` 替换为 `generate_icon_pack`，`resize_image`/`add_image_radius` 委托新引擎。前端：图片尺寸页加入 iOS 6.7/6.5、Android 1080×1920、Play 1024×500/512 预设，质量仅对 JPEG 生效；圆角页重写为像素/百分比/圆形 + 背景色 + 透明度 + PNG/JPG/WebP；图标页重写为平台选择 + 输出目录 + 背景色 + 结果预览 + ZIP/目录打开。验证：`cargo test --lib` 12 通过、1 个慢速图标包测试 ignored（手动执行通过，约 66s，生成 ≥30 文件且 Contents.json 含 ipad/ios-marketing/XML/ZIP）；`pnpm typecheck`、`pnpm test` 12、`pnpm build`、Playwright 6 通过。**Gate 缺口**：尚未在 Xcode/Android Studio 样例工程中实机导入，逐像素尺寸断言与 JPEG 质量差异留 W6 打包/验收。
 
 ### 第 5 周：UUID/密码修正 + 全量 i18n + 联调
 

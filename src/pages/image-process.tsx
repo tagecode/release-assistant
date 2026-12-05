@@ -129,14 +129,14 @@ export function ImageProcessPage() {
     }
   };
 
-  // 预设常用尺寸
+  // 店铺/平台常用尺寸
   const presetSizes = [
-    { name: "原始", width: originalSize.width, height: originalSize.height },
-    { name: "1920x1080", width: 1920, height: 1080 },
-    { name: "1280x720", width: 1280, height: 720 },
-    { name: "1080x1080", width: 1080, height: 1080 },
-    { name: "800x600", width: 800, height: 600 },
-    { name: "512x512", width: 512, height: 512 },
+    { name: "原始尺寸", width: originalSize.width, height: originalSize.height },
+    { name: "iOS 6.7\"", width: 1290, height: 2796 },
+    { name: "iOS 6.5\"", width: 1242, height: 2688 },
+    { name: "Android 手机", width: 1080, height: 1920 },
+    { name: "Google Play 截图", width: 1024, height: 500 },
+    { name: "Google Play 图标", width: 512, height: 512 },
   ];
 
   return (
@@ -324,7 +324,7 @@ export function ImageProcessPage() {
               </div>
 
               {/* 质量设置 (仅 JPG/WebP) */}
-              {(outputFormat === "jpg" || outputFormat === "webp") && (
+              {outputFormat === "jpg" && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <Label>质量</Label>
@@ -389,11 +389,7 @@ export function ImageProcessPage() {
                     onClick={() => {
                       if (preset.width > 0) {
                         setWidth([preset.width]);
-                        if (lockRatio) {
-                          setHeight([Math.round(preset.width / aspectRatio)]);
-                        } else {
-                          setHeight([preset.height]);
-                        }
+                        setHeight([preset.height]);
                       }
                     }}
                     className={`rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
@@ -503,8 +499,8 @@ export function ImageProcessPage() {
               <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
                 <li>点击锁头图标锁定/解锁宽高比</li>
                 <li>使用预设尺寸快速选择常用分辨率</li>
-                <li>PNG 支持透明背景,JPG/WebP 文件更小</li>
-                <li>JPG/WebP 可调整质量以控制文件大小</li>
+                <li>PNG 支持透明背景,JPG 可调整质量以控制文件大小</li>
+                <li>WebP 当前按无损方式编码</li>
               </ul>
             </div>
           </div>

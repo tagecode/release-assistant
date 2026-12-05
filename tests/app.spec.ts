@@ -49,3 +49,14 @@ test("renders the signature verifier without invoking the backend", async ({ pag
   await expect(page.getByRole("button", { name: /选择 APK 文件/ })).toBeVisible();
   await expect(page.getByText("校验结果")).toBeVisible();
 });
+
+test("renders the W4 image tools without native dialogs", async ({ page }) => {
+  for (const [path, heading] of [
+    ["/image-process", "图片尺寸调整"],
+    ["/image-radius", "图片圆角处理"],
+    ["/icon-generator", "应用图标生成"],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
+});

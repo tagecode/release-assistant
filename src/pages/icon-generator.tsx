@@ -1,203 +1,160 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { DownloadDialog, DownloadOptions } from "@/components/download-dialog";
-import { Upload, RefreshCw, Smartphone, Monitor, Tablet, Download } from "lucide-react";
+import { loadSettings } from "@/lib/settings";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FolderOpen,
+  Package,
+  RefreshCw,
+  Smartphone,
+  Upload,
+} from "lucide-react";
 
-interface IconSize {
-  name: string;
+interface IconFile {
+  path: string;
+  label: string;
   size: number;
-  icon: React.ReactNode;
+  url: string | null;
 }
 
-interface GeneratedIcon {
-  size: number;
-  url: string;
+interface IconPackResult {
+  output_dir: string;
+  zip_path: string;
+  files: IconFile[];
+  warnings: string[];
 }
 
-const iconSizes: IconSize[] = [
-  { name: "Android (mdpi)", size: 48, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "Android (hdpi)", size: 72, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "Android (xhdpi)", size: 96, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "Android (xxhdpi)", size: 144, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "Android (xxxhdpi)", size: 192, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "iOS (iPhone)", size: 60, icon: <Smartphone className="h-4 w-4" /> },
-  { name: "iOS (iPad)", size: 76, icon: <Tablet className="h-4 w-4" /> },
-  { name: "iOS (iPad Pro)", size: 167, icon: <Tablet className="h-4 w-4" /> },
-  { name: "Web favicon", size: 32, icon: <Monitor className="h-4 w-4" /> },
-  { name: "Web icon", size: 192, icon: <Monitor className="h-4 w-4" /> },
+const PLATFORMS = [
+  { id: "ios", label: "iOS AppIcon", hint: "18 个尺寸 + Contents.json" },
+  { id: "android", label: "Android 资源", hint: "5 密度 + 自适应 + 单色" },
+  { id: "play", label: "Google Play", hint: "512 × 512" },
+  { id: "stores", label: "国内商店", hint: "512 方形 + 圆角" },
 ];
 
 export function IconGeneratorPage() {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [radius, setRadius] = useState([20]);
-  const [padding, setPadding] = useState([8]);
-  const [selectedSizes, setSelectedSizes] = useState<number[]>([192]);
+  const [background, setBackground] = useState("#0f172a");
+  const [outputDir, setOutputDir] = useState("");
+  const [platforms, setPlatforms] = useState<string[]>(PLATFORMS.map((p) => p.id));
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedIcons, setGeneratedIcons] = useState<GeneratedIcon[]>([]);
+  const [result, setResult] = useState<IconPackResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // 下载弹窗相关状态
-  const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
-  const [downloadOptions, setDownloadOptions] = useState<DownloadOptions | null>(null);
+  useEffect(() => {
+    loadSettings().then((settings) => {
+      if (settings.output_dir) setOutputDir(settings.output_dir);
+    });
+  }, []);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImageSrc(reader.result as string);
-        setGeneratedIcons([]);
-        setError(null);
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImageSrc(reader.result as string);
+      setResult(null);
+      setError(null);
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleSizeToggle = (size: number) => {
-    setSelectedSizes((prev) =>
-      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+  const togglePlatform = (id: string) => {
+    setPlatforms((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
-  const handleGenerate = async () => {
-    if (!imageSrc || selectedSizes.length === 0) return;
+  const chooseOutputDir = async () => {
+    try {
+      const selected = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: outputDir || undefined,
+      });
+      if (typeof selected === "string") setOutputDir(selected);
+    } catch (err) {
+      setError(`选择目录失败：${err}`);
+    }
+  };
 
+  const handleGenerate = async () => {
+    if (!imageSrc) return;
+    if (!outputDir.trim()) {
+      setError("请先选择输出目录");
+      return;
+    }
+    if (platforms.length === 0) {
+      setError("请至少选择一个平台");
+      return;
+    }
     setIsGenerating(true);
     setError(null);
-
+    setResult(null);
     try {
-      // 移除 data URL 前缀
-      const base64Data = imageSrc.split(',')[1];
-
-      // 添加小的延迟让 UI 更新
-      await new Promise(resolve => setTimeout(resolve, 50));
-
-      // 调用 Rust 后端生成图标
-      const result = await invoke<GeneratedIcon[]>("generate_app_icons", {
-        imageBase64: base64Data,
-        sizes: selectedSizes,
-        radiusPercent: radius[0],
-        paddingPercent: padding[0],
-        outputFormat: "image/png"
+      const pack = await invoke<IconPackResult>("generate_icon_pack", {
+        imageBase64: imageSrc.split(",")[1],
+        outputDir: outputDir.trim(),
+        background,
+        platforms,
       });
-
-      setGeneratedIcons(result);
+      setResult(pack);
     } catch (err) {
-      console.error("生成失败:", err);
-      setError(err as string);
+      setError(String(err));
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const handleDownloadAll = async () => {
-    if (generatedIcons.length === 0) return;
-
+  const reveal = async (path: string) => {
     try {
-      // 使用 Tauri 的文件保存对话框选择目录
-      const filePath = await save({
-        filters: [{
-          name: 'PNG 图片',
-          extensions: ['png']
-        }],
-        defaultPath: `icon-set-${generatedIcons.length}icons.png`
-      });
-
-      if (!filePath) return;
-
-      // 注意:这里只保存第一个图标作为示例
-      // 如果要批量保存多个文件,需要使用文件夹选择对话框(后续可以优化)
-      const icon = generatedIcons[0];
-      const base64Data = icon.url.split(',')[1];
-      const binaryString = atob(base64Data);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-
-      await invoke('write_file', {
-        path: filePath,
-        contents: Array.from(bytes)
-      });
-
-      // 提示用户其他图标需要单独下载
-      if (generatedIcons.length > 1) {
-        alert(`已保存第一个图标。其他 ${generatedIcons.length - 1} 个图标请单独下载。`);
-      }
+      await revealItemInDir(path);
     } catch (err) {
-      console.error("批量下载失败:", err);
-      setError(`批量下载失败: ${err}`);
+      setError(`无法打开文件夹：${err}`);
     }
   };
 
-  const handleDownloadSingle = (icon: GeneratedIcon) => {
-    // 将 base64 数据转换为 Uint8Array
-    const base64Data = icon.url.split(',')[1];
-    const binaryString = atob(base64Data);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-
-    // 设置下载选项并打开弹窗
-    setDownloadOptions({
-      fileName: `icon-${icon.size}x${icon.size}.png`,
-      fileData: bytes,
-      filters: [{
-        name: 'PNG 图片',
-        extensions: ['png']
-      }],
-      preview: icon.url
-    });
-    setDownloadDialogOpen(true);
-  };
+  const previews = result?.files.filter((file) => file.url) ?? [];
 
   return (
     <div className="space-y-8">
-      {/* 页面标题区域 */}
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">APP图标生成器</h1>
-        <p className="text-muted-foreground text-lg">
-          一键生成多平台、多尺寸的应用图标
+        <h1 className="text-3xl font-bold tracking-tight">应用图标生成</h1>
+        <p className="text-lg text-muted-foreground">
+          一次生成 iOS / Android / 商店图标包，可直接导入 Xcode 与 Android Studio
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* 左侧: 上传和设置 */}
         <div className="space-y-6 lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>上传图标源文件</CardTitle>
-              <CardDescription>建议上传 1024x1024 的高清图标</CardDescription>
+              <CardTitle>图标源文件</CardTitle>
+              <CardDescription>建议 1024 × 1024 或更高，正方形 PNG</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 transition-colors hover:border-primary/50">
+              <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8">
                 {imageSrc ? (
-                  <div className="space-y-3 w-full">
+                  <div className="space-y-3">
                     <img
                       src={imageSrc}
-                      alt="已上传的图标"
+                      alt="图标源文件"
                       className="mx-auto h-32 w-32 rounded-lg object-cover shadow-md"
                     />
-                    <Label
-                      htmlFor="icon-upload"
-                      className="cursor-pointer text-center text-sm font-medium text-muted-foreground hover:text-primary"
-                    >
+                    <Label htmlFor="icon-upload" className="cursor-pointer text-sm">
                       点击更换图标
                     </Label>
                   </div>
                 ) : (
                   <>
-                    <Upload className="h-12 w-12 text-muted-foreground mb-4" />
-                    <Label
-                      htmlFor="icon-upload"
-                      className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-primary"
-                    >
+                    <Upload className="mb-4 h-12 w-12 text-muted-foreground" />
+                    <Label htmlFor="icon-upload" className="cursor-pointer text-sm">
                       点击上传图标
                     </Label>
                   </>
@@ -215,74 +172,78 @@ export function IconGeneratorPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>图标样式设置</CardTitle>
-              <CardDescription>自定义图标外观</CardDescription>
+              <CardTitle>平台</CardTitle>
+              <CardDescription>至少选择一个</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label>圆角半径</Label>
-                  <span className="text-sm text-muted-foreground">{radius[0]}%</span>
-                </div>
-                <Slider
-                  value={radius}
-                  onValueChange={setRadius}
-                  max={50}
-                  min={0}
-                  step={1}
-                  className="w-full"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label>内边距</Label>
-                  <span className="text-sm text-muted-foreground">{padding[0]}%</span>
-                </div>
-                <Slider
-                  value={padding}
-                  onValueChange={setPadding}
-                  max={20}
-                  min={0}
-                  step={1}
-                  className="w-full"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setRadius([0])}
-                  className="text-xs"
-                >
-                  方形
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setRadius([20])}
-                  className="text-xs"
-                >
-                  圆角
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setRadius([50])}
-                  className="text-xs"
-                >
-                  圆形
-                </Button>
-              </div>
+            <CardContent className="space-y-2">
+              {PLATFORMS.map((platform) => {
+                const checked = platforms.includes(platform.id);
+                return (
+                  <button
+                    key={platform.id}
+                    type="button"
+                    onClick={() => togglePlatform(platform.id)}
+                    className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                      checked ? "border-primary bg-primary/5" : "hover:bg-accent"
+                    }`}
+                  >
+                    <div
+                      className={`flex h-5 w-5 items-center justify-center rounded border ${
+                        checked ? "border-primary bg-primary text-primary-foreground" : ""
+                      }`}
+                    >
+                      {checked && <CheckCircle2 className="h-4 w-4" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-medium">{platform.label}</div>
+                      <div className="text-xs text-muted-foreground">{platform.hint}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>操作</CardTitle>
+              <CardTitle>输出设置</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="output-dir">输出目录</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="output-dir"
+                    value={outputDir}
+                    onChange={(e) => setOutputDir(e.target.value)}
+                    placeholder="选择或输入目录"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={chooseOutputDir}>
+                    <FolderOpen className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  建议选择空目录；已有同名文件会被覆盖。
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Label htmlFor="background" className="text-sm">
+                  背景色
+                </Label>
+                <input
+                  id="background"
+                  type="color"
+                  value={background}
+                  onChange={(e) => setBackground(e.target.value)}
+                  className="h-9 w-14 cursor-pointer rounded border bg-transparent"
+                />
+                <span className="text-sm text-muted-foreground">{background}</span>
+              </div>
+
               <Button
                 onClick={handleGenerate}
-                disabled={!imageSrc || selectedSizes.length === 0 || isGenerating}
+                disabled={!imageSrc || isGenerating || platforms.length === 0}
                 className="w-full"
               >
                 {isGenerating ? (
@@ -291,161 +252,125 @@ export function IconGeneratorPage() {
                     生成中...
                   </>
                 ) : (
-                  `生成图标 (${selectedSizes.length})`
+                  <>
+                    <Package className="mr-2 h-4 w-4" />
+                    生成图标包
+                  </>
                 )}
               </Button>
-              {generatedIcons.length > 0 && (
-                <Button
-                  onClick={handleDownloadAll}
-                  variant="outline"
-                  className="w-full"
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  批量下载
-                </Button>
-              )}
             </CardContent>
           </Card>
         </div>
 
-        {/* 中间和右侧: 尺寸选择和预览 */}
         <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>选择目标尺寸</CardTitle>
-              <CardDescription>勾选需要生成的图标尺寸</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {iconSizes.map((item) => (
-                  <button
-                    key={item.name}
-                    onClick={() => handleSizeToggle(item.size)}
-                    className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
-                      selectedSizes.includes(item.size)
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-accent"
-                    }`}
-                  >
-                    <div className="text-primary">{item.icon}</div>
-                    <div className="flex-1">
-                      <div className="text-sm font-medium">{item.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {item.size} × {item.size}
-                      </div>
-                    </div>
-                    <div
-                      className={`h-5 w-5 rounded border ${
-                        selectedSizes.includes(item.size)
-                          ? "border-primary bg-primary"
-                          : "border-border"
-                      }`}
-                    >
-                      {selectedSizes.includes(item.size) && (
-                        <div className="flex h-full items-center justify-center">
-                          <svg
-                            className="h-3 w-3 text-primary-foreground"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={3}
-                              d="M5 13l4 4L19 7"
-                            />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+          {error && (
+            <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
-          {generatedIcons.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>生成结果</CardTitle>
-                <CardDescription>
-                  已成功生成 {generatedIcons.length} 个图标
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {error && (
-                  <div className="mb-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
-                    <p className="text-sm text-destructive font-medium">❌ {error}</p>
+          {result ? (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                    生成完成
+                  </CardTitle>
+                  <CardDescription>
+                    共 {result.files.length} 个文件，已打包为 ZIP
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate font-medium">{result.output_dir}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          ZIP：{result.zip_path}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => reveal(result.output_dir)}
+                      >
+                        打开目录
+                      </Button>
+                    </div>
                   </div>
-                )}
 
-                <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                  {generatedIcons.map((icon) => (
-                    <div
-                      key={icon.size}
-                      className="group flex flex-col items-center space-y-2 rounded-lg border p-4 transition-colors hover:bg-accent"
-                    >
-                      <img
-                        src={icon.url}
-                        alt={`${icon.size}x${icon.size}`}
-                        className="h-16 w-16 rounded-lg object-cover shadow-sm"
-                        style={{ borderRadius: `${radius[0]}%` }}
-                      />
-                      <div className="text-center">
-                        <div className="text-sm font-medium">{icon.size}px</div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDownloadSingle(icon)}
-                          className="mt-2 h-7 text-xs"
-                        >
-                          下载
-                        </Button>
-                      </div>
+                  {result.warnings.length > 0 && (
+                    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                      {result.warnings.map((warning) => (
+                        <div key={warning} className="flex items-start gap-2">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                          <span>{warning}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                    {previews.map((file) => (
+                      <div key={file.path} className="space-y-1 rounded-lg border p-3">
+                        <img
+                          src={file.url ?? ""}
+                          alt={file.label}
+                          className="mx-auto h-16 w-16 rounded-lg object-contain"
+                        />
+                        <p className="truncate text-center text-xs font-medium">{file.label}</p>
+                        <p className="text-center text-[11px] text-muted-foreground">
+                          {file.size}px
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => reveal(result.zip_path)}
+                  >
+                    <FolderOpen className="mr-2 h-4 w-4" />
+                    在文件夹中显示 ZIP
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>目录结构</CardTitle>
+                  <CardDescription>保留包名、尺寸和用途，便于直接导入工程</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-xs leading-6">
+{`ios/AppIcon.appiconset/Contents.json
+android/res/mipmap-mdpi/ic_launcher.png
+android/res/mipmap-anydpi-v26/ic_launcher.xml
+android/res/values/ic_launcher_background.xml
+play-store/icon-512.png
+stores/icon-512.png
+icon-pack.zip`}
+                  </pre>
+                  <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Smartphone className="h-4 w-4" />
+                    iOS 图标已移除 alpha；Android 自适应图标使用 108dp 画布、72dp 安全区。
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          ) : (
+            <Card className="flex min-h-[420px] items-center justify-center">
+              <CardContent className="text-center text-muted-foreground">
+                <Package className="mx-auto mb-4 h-16 w-16 opacity-40" />
+                <p>上传图标并选择平台后生成</p>
+                <p className="mt-1 text-sm">会同时生成目录结构和可下载的 ZIP 包</p>
               </CardContent>
             </Card>
           )}
         </div>
       </div>
-
-      {/* 使用说明 */}
-      <Card>
-        <CardHeader>
-          <CardTitle>使用说明</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <h4 className="mb-2 font-medium">支持的图标尺寸</h4>
-              <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                <li>Android: mdpi / hdpi / xhdpi / xxhdpi / xxxhdpi</li>
-                <li>iOS: iPhone / iPad / iPad Pro</li>
-                <li>Web: Favicon / PWA Icon</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="mb-2 font-medium">最佳实践</h4>
-              <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-                <li>上传 1024x1024 或更高分辨率的图标源文件</li>
-                <li>使用 PNG 格式以获得最佳质量</li>
-                <li>图标内容应居中并留有适当边距</li>
-                <li>可批量下载所有生成的图标</li>
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 下载弹窗 */}
-      <DownloadDialog
-        open={downloadDialogOpen}
-        onOpenChange={setDownloadDialogOpen}
-        options={downloadOptions}
-      />
     </div>
   );
 }

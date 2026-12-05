@@ -1,4 +1,3 @@
-use image::{DynamicImage, GenericImageView, ImageFormat};
 use md5::Md5;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -13,6 +12,7 @@ use uuid::Uuid;
 use zip::ZipArchive;
 
 mod apk;
+mod images;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FileInfo {
@@ -754,387 +754,52 @@ async fn resize_image(
     output_format: String,
     quality: u8,
 ) -> Result<String, String> {
-    use base64::Engine;
-    use image::{imageops::FilterType, DynamicImage, ImageFormat};
-
-    // 解码 base64 图片
-    let image_data = base64::engine::general_purpose::STANDARD
-        .decode(&image_base64)
-        .map_err(|e| format!("Base64 解码失败: {}", e))?;
-
-    // 加载图片
-    let img = image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
-
-    // 获取原始尺寸
-    let (orig_width, orig_height) = img.dimensions();
-
-    // 根据模式调整图片尺寸
-    let resized_img = match mode.as_str() {
-        "fit" => {
-            // 适应模式:保持宽高比,完整显示在目标区域内
-            let ratio = (target_width as f64 / orig_width as f64)
-                .min(target_height as f64 / orig_height as f64);
-            let new_width = (orig_width as f64 * ratio).round() as u32;
-            let new_height = (orig_height as f64 * ratio).round() as u32;
-
-            let resized =
-                image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
-
-            // 创建目标尺寸的画布并居中放置 - 优化:使用 fill 代替循环
-            let mut canvas = image::RgbaImage::new(target_width, target_height);
-            canvas.fill(0u8); // 快速填充透明像素
-
-            let offset_x = ((target_width - new_width) / 2) as i64;
-            let offset_y = ((target_height - new_height) / 2) as i64;
-
-            // resized 已经是 ImageBuffer，可以直接 overlay
-            image::imageops::overlay(&mut canvas, &resized, offset_x, offset_y);
-
-            DynamicImage::ImageRgba8(canvas)
-        }
-        "fill" => {
-            // 填充模式:保持宽高比,填满目标区域,裁剪多余部分
-            let ratio = (target_width as f64 / orig_width as f64)
-                .max(target_height as f64 / orig_height as f64);
-            let new_width = (orig_width as f64 * ratio).round() as u32;
-            let new_height = (orig_height as f64 * ratio).round() as u32;
-
-            let resized =
-                image::imageops::resize(&img, new_width, new_height, FilterType::Lanczos3);
-
-            // 裁剪到目标尺寸(居中裁剪)
-            let offset_x = ((new_width - target_width) / 2) as u32;
-            let offset_y = ((new_height - target_height) / 2) as u32;
-
-            // 使用 view 替代 crop,然后 to_image
-            let cropped = resized
-                .view(offset_x, offset_y, target_width, target_height)
-                .to_image();
-            DynamicImage::ImageRgba8(cropped)
-        }
-        "stretch" => {
-            // 拉伸模式:直接拉伸到目标尺寸
-            DynamicImage::ImageRgba8(image::imageops::resize(
-                &img,
-                target_width,
-                target_height,
-                FilterType::Lanczos3,
-            ))
-        }
-        _ => {
-            return Err(format!("未知的调整模式: {}", mode));
-        }
-    };
-
-    // 编码为输出格式
-    let mut buffer = Vec::new();
-    let format = match output_format.as_str() {
-        "image/png" | "png" => {
-            // PNG 编码 - 使用快速压缩级别
-            let mut cursor = std::io::Cursor::new(&mut buffer);
-            let encoder = image::codecs::png::PngEncoder::new_with_quality(
-                &mut cursor,
-                image::codecs::png::CompressionType::Fast,
-                image::codecs::png::FilterType::Adaptive,
-            );
-            resized_img
-                .write_with_encoder(encoder)
-                .map_err(|e| format!("PNG 编码失败: {}", e))?;
-            ImageFormat::Png
-        }
-        "image/jpeg" | "jpg" | "jpeg" => ImageFormat::Jpeg,
-        "image/webp" | "webp" => ImageFormat::WebP,
-        _ => ImageFormat::Png,
-    };
-
-    let mut cursor = std::io::Cursor::new(&mut buffer);
-
-    // 对于 JPG,需要转换为 RGB 并设置质量
-    if format == ImageFormat::Jpeg {
-        let rgb_img = resized_img.to_rgb8();
-        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut cursor, quality);
-        encoder
-            .encode(
-                &rgb_img,
-                resized_img.width(),
-                resized_img.height(),
-                image::ExtendedColorType::Rgb8,
-            )
-            .map_err(|e| format!("图片编码失败: {}", e))?;
-    } else if format != ImageFormat::Png {
-        // 非PNG格式使用标准编码
-        resized_img
-            .write_to(&mut cursor, format)
-            .map_err(|e| format!("图片编码失败: {}", e))?;
-    }
-
-    // 转换为 base64
-    let base64_string = base64::engine::general_purpose::STANDARD.encode(&buffer);
-    let data_url = format!("data:{};base64,{}", output_format, base64_string);
-
-    Ok(data_url)
+    images::resize(
+        &image_base64,
+        target_width,
+        target_height,
+        &mode,
+        &output_format,
+        quality,
+    )
 }
 
 /// 为图片添加圆角
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn add_image_radius(
     image_base64: String,
     radius: u32,
+    radius_percent: Option<u32>,
+    circle: Option<bool>,
+    background: Option<String>,
     output_format: String,
+    quality: Option<u8>,
 ) -> Result<String, String> {
-    use base64::Engine;
-
-    // 解码 base64 图片
-    let image_data = base64::engine::general_purpose::STANDARD
-        .decode(&image_base64)
-        .map_err(|e| format!("Base64 解码失败: {}", e))?;
-
-    // 加载图片
-    let img = image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
-
-    // 获取图片尺寸
-    let (width, height) = img.dimensions();
-    let max_radius = radius.min(width.min(height) / 2);
-
-    // 创建带圆角的图片
-    let rounded_img = if output_format == "image/png" || output_format == "png" {
-        // PNG 支持透明度,可以真正实现圆角
-        create_rounded_image(&img, max_radius)?
-    } else {
-        // JPG 等不支持透明度,只能绘制白色圆角背景
-        create_rounded_image_with_bg(&img, max_radius)?
-    };
-
-    // 编码为输出格式
-    let mut buffer = Vec::new();
-    let format = if output_format == "image/png" || output_format == "png" {
-        // PNG 编码 - 使用快速压缩级别
-        let mut cursor = std::io::Cursor::new(&mut buffer);
-        let encoder = image::codecs::png::PngEncoder::new_with_quality(
-            &mut cursor,
-            image::codecs::png::CompressionType::Fast,
-            image::codecs::png::FilterType::Adaptive,
-        );
-        rounded_img
-            .write_with_encoder(encoder)
-            .map_err(|e| format!("PNG 编码失败: {}", e))?;
-        ImageFormat::Png
-    } else if output_format == "image/jpeg" || output_format == "jpg" || output_format == "jpeg" {
-        ImageFormat::Jpeg
-    } else if output_format == "image/webp" || output_format == "webp" {
-        ImageFormat::WebP
-    } else {
-        ImageFormat::Png
-    };
-
-    // 对于非 PNG 格式，使用标准编码
-    if format != ImageFormat::Png {
-        let mut cursor = std::io::Cursor::new(&mut buffer);
-        rounded_img
-            .write_to(&mut cursor, format)
-            .map_err(|e| format!("图片编码失败: {}", e))?;
-    }
-
-    // 转换为 base64
-    let base64_string = base64::engine::general_purpose::STANDARD.encode(&buffer);
-    let data_url = format!("data:{};base64,{}", output_format, base64_string);
-
-    Ok(data_url)
+    images::radius(
+        &image_base64,
+        radius,
+        radius_percent,
+        circle,
+        background,
+        &output_format,
+        quality.unwrap_or(90),
+    )
 }
 
-/// 创建带圆角的图片(支持透明)
-fn create_rounded_image(img: &DynamicImage, radius: u32) -> Result<DynamicImage, String> {
-    let (width, height) = img.dimensions();
-
-    // 如果半径为0，直接返回原图
-    if radius == 0 {
-        return Ok(img.clone());
-    }
-
-    let mut rgba_img = img.to_rgba8();
-
-    // 预计算圆角遮罩 - 只处理四个角
-    let r = radius as f64;
-    let r_squared = r * r;
-
-    // 左上角
-    for y in 0..radius.min(height) {
-        for x in 0..radius.min(width) {
-            let dx = x as f64 - r;
-            let dy = y as f64 - r;
-            if dx * dx + dy * dy > r_squared {
-                if let Some(pixel) = rgba_img.get_pixel_mut_checked(x, y) {
-                    pixel[3] = 0;
-                }
-            }
-        }
-    }
-
-    // 右上角
-    for y in 0..radius.min(height) {
-        for x in 0..radius.min(width) {
-            let actual_x = width - 1 - x;
-            let dx = x as f64 - r;
-            let dy = y as f64 - r;
-            if dx * dx + dy * dy > r_squared {
-                if let Some(pixel) = rgba_img.get_pixel_mut_checked(actual_x, y) {
-                    pixel[3] = 0;
-                }
-            }
-        }
-    }
-
-    // 左下角
-    for y in 0..radius.min(height) {
-        for x in 0..radius.min(width) {
-            let actual_y = height - 1 - y;
-            let dx = x as f64 - r;
-            let dy = y as f64 - r;
-            if dx * dx + dy * dy > r_squared {
-                if let Some(pixel) = rgba_img.get_pixel_mut_checked(x, actual_y) {
-                    pixel[3] = 0;
-                }
-            }
-        }
-    }
-
-    // 右下角
-    for y in 0..radius.min(height) {
-        for x in 0..radius.min(width) {
-            let actual_x = width - 1 - x;
-            let actual_y = height - 1 - y;
-            let dx = x as f64 - r;
-            let dy = y as f64 - r;
-            if dx * dx + dy * dy > r_squared {
-                if let Some(pixel) = rgba_img.get_pixel_mut_checked(actual_x, actual_y) {
-                    pixel[3] = 0;
-                }
-            }
-        }
-    }
-
-    Ok(DynamicImage::ImageRgba8(rgba_img))
-}
-
-/// 创建带圆角的图片(白色背景,用于不支持透明的格式)
-fn create_rounded_image_with_bg(img: &DynamicImage, radius: u32) -> Result<DynamicImage, String> {
-    use image::RgbaImage;
-
-    let (width, height) = img.dimensions();
-    let rounded = create_rounded_image(img, radius)?;
-
-    // 创建白色背景
-    let mut bg_img = RgbaImage::new(width, height);
-    for pixel in bg_img.pixels_mut() {
-        *pixel = image::Rgba([255, 255, 255, 255]);
-    }
-
-    // 合并圆角图片到白色背景
-    image::imageops::overlay(&mut bg_img, &rounded.to_rgba8(), 0, 0);
-
-    Ok(DynamicImage::ImageRgba8(bg_img))
-}
-
-/// 生成多尺寸 APP 图标
+/// 生成 iOS / Android / 商店图标包并写入目录
 #[tauri::command]
-async fn generate_app_icons(
+async fn generate_icon_pack(
     image_base64: String,
-    sizes: Vec<u32>,
-    radius_percent: u32,
-    padding_percent: u32,
-    output_format: String,
-) -> Result<Vec<IconResult>, String> {
-    use base64::Engine;
-
-    // 解码 base64 图片
-    let image_data = base64::engine::general_purpose::STANDARD
-        .decode(&image_base64)
-        .map_err(|e| format!("Base64 解码失败: {}", e))?;
-
-    // 加载原始图片
-    let source_img =
-        image::load_from_memory(&image_data).map_err(|e| format!("图片加载失败: {}", e))?;
-
-    let mut results = Vec::new();
-
-    for size in sizes {
-        // 计算实际边距(像素)
-        let padding = (size as f64 * padding_percent as f64 / 100.0) as u32;
-        let content_size = size - padding * 2;
-
-        // 调整图片大小(保持宽高比)
-        let resized = image::imageops::resize(
-            &source_img,
-            content_size,
-            content_size,
-            image::imageops::FilterType::Lanczos3,
-        );
-
-        // 创建正方形画布 - 优化:使用 fill 代替循环
-        let mut canvas = image::RgbaImage::new(size, size);
-        canvas.fill(0u8); // 快速填充透明像素
-
-        // 居中放置调整后的图片
-        let offset_x = padding as i64;
-        let offset_y = padding as i64;
-        image::imageops::overlay(&mut canvas, &resized, offset_x, offset_y);
-
-        // 应用圆角 - 优化:直接传递引用,避免克隆
-        let radius = (size as f64 * radius_percent as f64 / 100.0) as u32;
-        let rounded = if radius > 0 {
-            create_rounded_image(&DynamicImage::ImageRgba8(canvas), radius)?
-        } else {
-            DynamicImage::ImageRgba8(canvas)
-        };
-
-        // 编码为输出格式 - 优化PNG编码
-        let mut buffer = Vec::new();
-        let format = if output_format == "image/png" || output_format == "png" {
-            // 使用快速PNG编码
-            let mut cursor = std::io::Cursor::new(&mut buffer);
-            let encoder = image::codecs::png::PngEncoder::new_with_quality(
-                &mut cursor,
-                image::codecs::png::CompressionType::Fast,
-                image::codecs::png::FilterType::Adaptive,
-            );
-            rounded
-                .write_with_encoder(encoder)
-                .map_err(|e| format!("PNG 编码失败: {}", e))?;
-            image::ImageFormat::Png
-        } else if output_format == "image/jpeg" || output_format == "jpg" || output_format == "jpeg"
-        {
-            image::ImageFormat::Jpeg
-        } else if output_format == "image/webp" || output_format == "webp" {
-            image::ImageFormat::WebP
-        } else {
-            image::ImageFormat::Png
-        };
-
-        // 非PNG格式使用标准编码
-        if format != image::ImageFormat::Png {
-            let mut cursor = std::io::Cursor::new(&mut buffer);
-            rounded
-                .write_to(&mut cursor, format)
-                .map_err(|e| format!("图片编码失败: {}", e))?;
-        }
-
-        // 转换为 base64
-        let base64_string = base64::engine::general_purpose::STANDARD.encode(&buffer);
-        let data_url = format!("data:{};base64,{}", output_format, base64_string);
-
-        results.push(IconResult {
-            size,
-            url: data_url,
-        });
-    }
-
-    Ok(results)
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct IconResult {
-    pub size: u32,
-    pub url: String,
+    output_dir: String,
+    background: String,
+    platforms: Vec<String>,
+) -> Result<images::IconPackResult, String> {
+    tokio::task::spawn_blocking(move || {
+        images::generate_icon_pack(&image_base64, &output_dir, &background, &platforms)
+    })
+    .await
+    .map_err(|e| format!("图标生成任务失败: {e}"))?
 }
 
 /// 写入文件到指定路径
@@ -1406,7 +1071,7 @@ pub fn run() {
             parse_android_package,
             resize_image,
             add_image_radius,
-            generate_app_icons,
+            generate_icon_pack,
             write_file,
             generate_uuids,
             generate_passwords,
