@@ -31,3 +31,13 @@ test("applies the dark theme immediately", async ({ page }) => {
   await page.getByLabel("Appearance").selectOption("dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
+
+test("renders the file info and package parse tools", async ({ page }) => {
+  await page.goto("/package-info");
+  await expect(page.getByRole("heading", { name: "文件信息" })).toBeVisible();
+
+  await page.goto("/package-parse");
+  await expect(
+    page.getByRole("heading", { name: /包解析/ }),
+  ).toBeVisible();
+});

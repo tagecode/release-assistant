@@ -4,8 +4,16 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
 import { FileUp, Copy, CheckCircle2, Loader2, X, PackageSearch } from "lucide-react";
 
+interface PermissionGroup {
+  level: "dangerous" | "special" | "normal" | string;
+  permissions: string[];
+}
+
 interface PackageInfo {
   package_name: string;
+  app_name?: string;
+  app_icon_ref?: string;
+  permission_groups?: PermissionGroup[];
   version_name: string;
   version_code: string;
   min_sdk_version: string;
@@ -21,10 +29,17 @@ interface PackageInfo {
   icon_base64?: string;  // Base64 编码的图标
 }
 
+function permissionLevelLabel(level: string): string {
+  if (level === "dangerous") return "危险权限";
+  if (level === "special") return "特殊权限";
+  return "普通权限";
+}
+
 export function PackageParsePage() {
   const [selectedFilePath, setSelectedFilePath] = useState<string>("");
   const [packageInfo, setPackageInfo] = useState<PackageInfo | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
   const handleSelectFile = async () => {
@@ -32,11 +47,11 @@ export function PackageParsePage() {
       const selected = await open({
         multiple: false,
         directory: false,
-        title: "选择 APK/AAB/XAPK 文件",
+        title: "选择 APK/XAPK 文件",
         filters: [
           {
             name: "Android Package",
-            extensions: ["apk", "aab", "xapk"],
+            extensions: ["apk", "xapk"],
           },
         ],
       });
@@ -56,14 +71,14 @@ export function PackageParsePage() {
     }
 
     setLoading(true);
+    setError("");
     try {
       const info = await invoke<PackageInfo>("parse_android_package", {
         filePath: selectedFilePath,
       });
       setPackageInfo(info);
-    } catch (error) {
-      console.error("包解析失败:", error);
-      alert(`包解析失败: ${error}`);
+    } catch (err) {
+      setError(String(err));
     } finally {
       setLoading(false);
     }
@@ -85,6 +100,7 @@ export function PackageParsePage() {
   const handleClear = () => {
     setSelectedFilePath("");
     setPackageInfo(null);
+    setError("");
     setCopied(false);
   };
 
@@ -93,10 +109,10 @@ export function PackageParsePage() {
       {/* 页面标题区域 */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">
-          包解析（Android: APK, AAB, XAPK）
+          包解析（APK / XAPK）
         </h1>
         <p className="text-muted-foreground text-lg">
-          解析 Android 应用包的详细信息（支持 XAPK 格式）
+          解析 Android 应用包的基本信息、权限与组件
         </p>
       </div>
 
@@ -144,6 +160,12 @@ export function PackageParsePage() {
               )}
             </div>
           </div>
+
+          {error && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
           {selectedFilePath && (
             <div className="rounded-md bg-muted p-4">
@@ -204,6 +226,14 @@ export function PackageParsePage() {
             <div>
               <h3 className="text-lg font-semibold mb-4">基本信息</h3>
               <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-md border p-4">
+                  <p className="text-sm font-medium text-muted-foreground mb-1">
+                    应用名称
+                  </p>
+                  <p className="text-sm break-all">
+                    {packageInfo.app_name || "未解析（资源引用）"}
+                  </p>
+                </div>
                 <div className="rounded-md border p-4">
                   <p className="text-sm font-medium text-muted-foreground mb-1">
                     包名
@@ -271,17 +301,27 @@ export function PackageParsePage() {
                 <h3 className="text-lg font-semibold mb-4">
                   权限列表 ({packageInfo.permissions.length})
                 </h3>
-                <div className="rounded-md border p-4">
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {packageInfo.permissions.map((permission, index) => (
-                      <div
-                        key={index}
-                        className="text-sm font-mono bg-muted px-3 py-2 rounded"
-                      >
-                        {permission}
+                <div className="space-y-4">
+                  {(packageInfo.permission_groups?.length
+                    ? packageInfo.permission_groups
+                    : [{ level: "normal", permissions: packageInfo.permissions }]
+                  ).map((group) => (
+                    <div key={group.level} className="rounded-md border p-4">
+                      <p className="text-sm font-medium mb-2">
+                        {permissionLevelLabel(group.level)}（{group.permissions.length}）
+                      </p>
+                      <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {group.permissions.map((permission) => (
+                          <div
+                            key={permission}
+                            className="text-sm font-mono bg-muted px-3 py-2 rounded break-all"
+                          >
+                            {permission}
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

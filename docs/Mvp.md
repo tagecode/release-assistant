@@ -76,8 +76,8 @@
 | M0-01 | — | 工程清理与信息架构 | 删除登录/注册/仪表盘/用户管理/mock auth；导航收敛为「体检 / 生成 / 图片 / 设置」；首页改为真实工作台 | 应用壳已完成 | 1 | `grep` 无 `useAuth`/`login` 路由；应用启动直达首页 |
 | M0-02 | FR-20 前置 | 设置与持久化 | 语言、默认输出目录、主题（跟随系统/亮/暗）；本地 JSON 持久化；统一 Toast/错误码 | 持久化已完成；统一错误/Toast 待补 | 1 | 重启后设置保持；错误有可读文案 |
 | M0-03 | FR-20 | 中英双语 | i18next + react-i18next；`zh-CN`/`en-US` 资源；系统语言默认、英文回退；设置内即时切换 | 骨架已完成；文案全量扫描待补 | 4 | 切换即时生效；重启保持；无硬编码中文 |
-| M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 60% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
-| M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 30% | 5 | 5 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
+| M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 90% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
+| M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 50% | 5 | 5 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
 | M1-03 | FR-03 | 签名校验 | v2/v3 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v1/v4 标“未验证” | 10% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
 | M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 45% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
 | M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 60% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
@@ -135,6 +135,8 @@
 | W2-03 | 解析 manifest：包名、versionName/Code、uses-sdk、application label/icon 引用、权限；权限按 normal/dangerous/special 分组（内置映射表） | manifest 结果 | 与 `aapt2 dump badging` 对比 5 个 fixtures | 1.5 |
 
 **周 Gate**：对 `fixtures/apk/*.apk` 输出稳定 JSON；包名/版本/SDK/权限与 `aapt2` 一致；应用名和图标仍可暂用 fallback，但不得伪造。
+
+**W2 实施记录（2026-12-05）**：W2-01/02/03 代码完成。`get_file_info` 改为 `spawn_blocking` + 8MB 分块 + `hash-progress` 事件 + `cancel_hash`；新增 `src-tauri/src/apk/{mod,container,manifest}.rs`，容器层限制条目数/单条大小/总量/压缩比并拒绝路径穿越，manifest 层输出包名、版本、SDK、label/icon 引用与权限分组；`PackageInfo` 新增 `app_name`、`app_icon_ref`、`permission_groups`，AAB/APKS 明确返回不支持；前端文件信息页接入进度/取消/修改时间，包解析页展示应用名与分组权限并移除 AAB 入口。验证：`pnpm typecheck`、`pnpm test`（12）、`pnpm build`、`cargo fmt --check`、`cargo test --lib`（8）、`pnpm exec playwright test`（4）通过。另用两个本机 APK 做了冒烟：包名/版本/SDK/权限可解析，`application@label` 正确识别为未解析资源引用而非伪造明文。**Gate 缺口**：本机无 `aapt2`/`apksigner`，5 个 fixtures 的官方工具对比顺延到 W6 CI；应用名/图标真实解析在 W3。
 
 ### 第 3 周：应用名/图标/架构 + 签名校验
 
