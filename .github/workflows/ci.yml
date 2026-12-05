@@ -122,6 +122,54 @@ jobs:
           workspaces: src-tauri -> target
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build
+      - name: macOS installer smoke test
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DMG=$(ls src-tauri/target/release/bundle/dmg/*.dmg | head -1)
+          hdiutil verify "$DMG"
+          MOUNT=$(mktemp -d)
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MOUNT"
+          APP=$(find "$MOUNT" -maxdepth 1 -name "*.app" -print -quit)
+          cp -R "$APP" /tmp/ReleaseAssistant.app
+          hdiutil detach "$MOUNT"
+          BIN=$(find "/tmp/ReleaseAssistant.app/Contents/MacOS" -maxdepth 1 -type f -perm -111 | head -1)
+          "$BIN" &
+          PID=$!
+          sleep 8
+          if ! kill -0 "$PID" 2>/dev/null; then
+            echo "app exited during smoke test" >&2
+            exit 1
+          fi
+          kill "$PID"
+          echo "macOS smoke OK: $BIN"
+      - name: Windows installer smoke test
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "NSIS installer not found" }
+          Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait
+          Start-Sleep -Seconds 3
+          $dirs = @(
+            "$env:LOCALAPPDATA\Release Assistant",
+            "$env:LOCALAPPDATA\Programs\Release Assistant"
+          )
+          $exe = $null
+          foreach ($dir in $dirs) {
+            if (Test-Path $dir) {
+              $exe = Get-ChildItem "$dir\*.exe" | Where-Object { $_.Name -notlike "uninstall*" } | Select-Object -First 1
+              if ($exe) { break }
+            }
+          }
+          if (-not $exe) { throw "installed executable not found" }
+          $process = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 10
+          if ($process.HasExited) { throw "app exited early: $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          Write-Host "Windows smoke OK: $($exe.FullName)"
       - uses: actions/upload-artifact@v4
         with:
           name: release-assistant-${{ matrix.platform }}
