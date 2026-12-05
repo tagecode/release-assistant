@@ -1209,6 +1209,75 @@ mod hash_tests {
     }
 
     #[test]
+    #[ignore = "1GB performance/cancel check; run with --release"]
+    fn hashes_1gb_and_cancels_midflight() {
+        let path = std::env::temp_dir().join(format!(
+            "release-assistant-hash-1gb-{}.bin",
+            std::process::id()
+        ));
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(1024 * 1024 * 1024)
+            .unwrap();
+        let path_string = path.to_str().unwrap().to_string();
+
+        let cancelled = Arc::new(Mutex::new(HashSet::new()));
+        let started = std::time::Instant::now();
+        let info = hash_file_info(&path_string, "", &cancelled, |_, _| {}).unwrap();
+        let elapsed = started.elapsed();
+        eprintln!("1GB hash took {:?}", elapsed);
+        assert_eq!(info.file_size, 1024 * 1024 * 1024);
+        // sha256 of 1 GiB of zero bytes, cross-checked with `shasum -a 256`.
+        assert_eq!(
+            info.sha256,
+            "49bc20df15e412a64472421e13fe86ff1c5165e18b2afccf160d4dc19fe68a14"
+        );
+        assert!(elapsed.as_secs_f64() < 20.0, "hash too slow: {elapsed:?}");
+
+        let cancelled = Arc::new(Mutex::new(HashSet::new()));
+        let worker_cancelled = cancelled.clone();
+        let worker_path = path_string.clone();
+        let worker = std::thread::spawn(move || {
+            hash_file_info(
+                &worker_path,
+                "cancel-1",
+                &worker_cancelled,
+                |processed, _| {
+                    if processed >= 64 * 1024 * 1024 {
+                        cancelled.lock().unwrap().insert("cancel-1".to_string());
+                    }
+                },
+            )
+        });
+        let error = worker.join().unwrap().unwrap_err();
+        assert!(error.contains("HASH_CANCELLED"), "{error}");
+        std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn handles_unicode_space_and_long_paths() {
+        let base = std::env::temp_dir().join(format!(
+            "release assistant 测试 {} 带空格",
+            std::process::id()
+        ));
+        let nested = base
+            .join("层级一")
+            .join("层级二")
+            .join("层级三")
+            .join("a".repeat(96));
+        std::fs::create_dir_all(&nested).unwrap();
+        let path = nested.join("中文 文件名 with spaces.bin");
+        std::fs::write(&path, b"path-handling").unwrap();
+
+        let cancelled = Arc::new(Mutex::new(HashSet::new()));
+        let info = hash_file_info(path.to_str().unwrap(), "", &cancelled, |_, _| {}).unwrap();
+        assert_eq!(info.file_name, "中文 文件名 with spaces.bin");
+        assert_eq!(info.file_size, 13);
+        assert!(path.to_string_lossy().len() > 200);
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
     fn honours_cancellation() {
         let path = write_temp_file(&vec![0u8; 1024 * 1024]);
         let cancelled = Arc::new(Mutex::new(HashSet::new()));

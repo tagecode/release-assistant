@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W7-03，**开发完成度约 95%，发布验收完成度约 94%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；Android 图标包样例工程构建通过，iOS 图标集 actool 资源校验通过（用户 2026-12-06 接受资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘空间不再作为 Gate）。发布 Gate 仍缺两平台核心流程手工矩阵与错误码本地化。
+- 截至 W7-04，**开发完成度约 95%，发布验收完成度约 96%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；Android 图标包样例工程构建通过，iOS 图标集 actool 资源校验通过（用户 2026-12-06 接受资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘空间不再作为 Gate）；1GB 哈希、取消与中文/空格/长路径通过。发布 Gate 仍缺两平台核心流程手工矩阵与错误码本地化。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -76,7 +76,7 @@
 | M0-01 | — | 工程清理与信息架构 | 删除登录/注册/仪表盘/用户管理/mock auth；导航收敛为「体检 / 生成 / 图片 / 设置」；首页改为真实工作台 | 应用壳已完成 | 1 | `grep` 无 `useAuth`/`login` 路由；应用启动直达首页 |
 | M0-02 | FR-20 前置 | 设置与持久化 | 语言、默认输出目录、主题（跟随系统/亮/暗）；本地 JSON 持久化；统一 Toast/错误码 | 60%；持久化已完成，统一错误/Toast 待补 | 1 | 重启后设置保持；错误有可读文案 |
 | M0-03 | FR-20 | 中英双语 | i18next + react-i18next；`zh-CN`/`en-US` 资源；系统语言默认、英文回退；设置内即时切换 | 已完成 | 4 | 切换即时生效；重启保持；无硬编码中文 |
-| M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 90% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
+| M1-01 | FR-01 | 文件信息与哈希 | 单文件；名称/路径/大小/类型/修改时间；MD5/SHA-1/SHA-256；进度、取消、复制 | 100% | 1.5 | 1GB 文件不卡 UI；哈希与 `shasum` 一致；取消生效 |
 | M1-02 | FR-02 | APK 解析 | APK only；包名/版本/应用名/min-target-compileSdk/架构/权限分组/图标；JSON 导出；错误码 | 95%；6 个 fixtures + 20 个真实 APK 与 aapt2/apksigner 回归均为 0 差异 | 5 | 6 个 fixtures 与 `aapt2` 一致；无资源表猜测 |
 | M1-03 | FR-03 | 签名校验 | v1/v2/v3/v3.1 真实验签；证书 subject/issuer/有效期/算法/SHA-1/SHA-256；未签名/篡改/过期明确报错；v4 仅检测 `.idsig` | 90% | 4 | 与 `apksigner verify --print-certs` 一致；零假阳性 |
 | M2-01 | FR-04 | UUID 生成 | v4 必须；v7 用真实时间戳实现（或从 UI 移除）；批量、大小写、连字符 | 100% | 0.5 | 版本位正确；v7 单调可排序；10k 无重复 |
@@ -190,13 +190,15 @@
 
 **W6 实施记录（2026-12-05）**：W6-01/02/03/04 完成。CI 补齐四类 job：`frontend`（typecheck/Vitest/build）、`rust`（fmt + `clippy -D warnings` + test）、`oracle`（Android build-tools 校验 fixtures）、`e2e`（Playwright）；新增 tag/workflow_dispatch 触发的 `bundle` matrix（macOS/Windows，上传未签名产物），并修复 6 个既有 clippy 警告。新增 `scripts/make-fixtures.sh` 生成 signed-v2/signed-v3/unsigned/tampered/corrupted/adaptive-icon 六个自建 APK（无第三方内容），`tests/fixtures/apk/README.md` 记录来源/许可/预期字段；Rust fixture 测试覆盖 manifest/resources/v2/v3/拒绝路径。新增 `scripts/verify-fixtures.sh`，CI `oracle` 用 `aapt2 dump badging` + `apksigner verify -v` 交叉验证。性能：新增 ignored `hashes_100mb_under_5s`，本机 release 实测 0.89s（100MB，MD5+SHA-1+SHA-256）；ZIP 路径穿越/压缩比限制已有测试。Playwright 新增 mockIPC 文件信息、包解析、签名三条关键路径，共 10 条。打包：`pnpm tauri build` 本机成功，macOS `.app` 21.00 MiB、`.dmg` 6.81 MiB；`tauri.conf.json` 改用 `pnpm` hooks，identifier 改为 `com.releaseassistant.desktop`。验证：`cargo test --lib` 19 通过 + 1 ignored；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`pnpm typecheck`、`pnpm test` 13、`pnpm build`、Playwright 10 通过。**Gate 缺口**：Windows 安装包未在本机构建/冒烟；20 个真实 APK 回归、两平台手工矩阵、Xcode/Android Studio 图标导入未执行；后端错误文案仍为中文。
 
-**W7-01 实施记录（2026-12-06）**：新增 `src-tauri/examples/inspect_apk.rs` 与 `scripts/regression-apks.py`，通过公开的 `inspect_apk_report` 输出不含图标 base64 的 JSON，逐包对比 `aapt2 dump badging` 的 package/version/SDK/label/权限/架构，以及 `apksigner verify --print-certs` 的 v1/v2/v3/v3.1/v4 与证书 SHA-1/SHA-256；支持 `--min-samples` 强制样本数。真实样本为 18 个 F-Droid 开源 APK + 2 个本机应用 APK（共 432MB，因体积与许可证不提交，脚本可复现）。首轮 7/20 通过，定位并修复两个解析缺陷：① `rusty_axml::get_requested_permissions` 只读 `uses-permission`，漏掉 `uses-permission-sdk-23`（F-Droid 的 `ACCESS_COARSE_LOCATION`）；② 未补 `WRITE_EXTERNAL_STORAGE` 隐含的 `READ_EXTERNAL_STORAGE`，导致 13 个包与 aapt2 不一致。另将 `extract_app_icon` 的调试输出从 stdout 改为 stderr，避免污染 CLI JSON。复跑 20/20 全部一致。验证：`cargo test --lib` 20 通过 + 2 ignored；`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 保持通过。**剩余**：图标包实机导入、1GB/异常路径、错误码本地化、两平台核心流程手工矩阵仍待 W7 其余项。
+**W7-01 实施记录（2026-12-06）**：新增 `src-tauri/examples/inspect_apk.rs` 与 `scripts/regression-apks.py`，通过公开的 `inspect_apk_report` 输出不含图标 base64 的 JSON，逐包对比 `aapt2 dump badging` 的 package/version/SDK/label/权限/架构，以及 `apksigner verify --print-certs` 的 v1/v2/v3/v3.1/v4 与证书 SHA-1/SHA-256；支持 `--min-samples` 强制样本数。真实样本为 18 个 F-Droid 开源 APK + 2 个本机应用 APK（共 432MB，因体积与许可证不提交，脚本可复现）。首轮 7/20 通过，定位并修复两个解析缺陷：① `rusty_axml::get_requested_permissions` 只读 `uses-permission`，漏掉 `uses-permission-sdk-23`（F-Droid 的 `ACCESS_COARSE_LOCATION`）；② 未补 `WRITE_EXTERNAL_STORAGE` 隐含的 `READ_EXTERNAL_STORAGE`，导致 13 个包与 aapt2 不一致。另将 `extract_app_icon` 的调试输出从 stdout 改为 stderr，避免污染 CLI JSON。复跑 20/20 全部一致。验证：`cargo test --lib` 20 通过 + 2 ignored；`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 保持通过。**剩余**：错误码本地化、两平台核心流程手工矩阵仍待 W7 其余项。
 
 **W7-02 实施记录（2026-12-06）**：CI `bundle` job 增加安装器冒烟步骤。macOS：`hdiutil verify` 校验 DMG、挂载并复制 `.app`、直接启动可执行文件，8 秒后确认进程仍存活；Windows：NSIS 静默安装（`/S`），在 `%LOCALAPPDATA%\Release Assistant` 等目录定位主程序，启动 10 秒后确认进程未退出，再结束进程。本机重新执行 `pnpm tauri build`，macOS `.app` 20.97 MiB、`.dmg` 6.80 MiB，DMG 挂载+启动冒烟通过。临时 tag `v0.1.0-w7.2` 触发 CI run `47541199997`，6 个 job 全部成功，其中 macOS bundle 第 9 步、Windows bundle 第 10 步均为 `success`；Windows 产物同时包含 `msi/Release Assistant_0.1.0_x64_en-US.msi`（7,024,640 B）与 `nsis/Release Assistant_0.1.0_x64-setup.exe`（4,722,146 B）。冒烟通过后已删除临时 tag。**边界**：CI 只验证安装后可启动，不替代两平台核心流程手工矩阵；Windows 上未验证文件选择、解析、导出等交互。
 
 **W7-03 实施记录（2026-12-06）**：**验收口径**：用户于 2026-12-06 明确接受 iOS 按 `actool` 资源级验收；完整 Xcode 工程构建需安装 iOS 26.5 runtime，因本机磁盘空间不足不再作为发布 Gate。
 
 新增 `src-tauri/examples/icon_pack.rs` 复用图标包生成。验收发现并修复两个真实缺陷：① iOS 全部 PNG 带 alpha 通道（即使像素不透明），被 App Store 视为无效；新增 `write_png_rgb`/`push_ios_file`，iOS 改为 RGB PNG，17 个图标全部 `hasAlpha: no`。② `Contents.json` 含 iOS 10+ 不适用 的 iPad `76x76@1x`，Xcode 报 "Inapplicable Content"；已移除，保留 17 个有效条目。Android：AGP 9.3.3 + Gradle 9.5 最小样例复制 `android/res`，`:app:assembleDebug` 成功（4m38s，33 tasks，无 warning），APK 995K；`aapt2` 确认所有 `application-icon-*` 指向 `mipmap-anydpi-v26/ic_launcher.xml`，5 组密度 48/72/96/144/192、adaptive foreground 108/162/216/324/432、drawable 432、商店 512 尺寸全部核对。iOS：`actool` 编译无尺寸/alpha/`Contents.json`/adaptive 告警，但本机 Xcode 26.5 只有 iOS 18.3 runtime（22D8075），与 26.5 SDK（23F73）不匹配，`xcodebuild` 报 "iOS 26.5 is not installed"，完整 Xcode 工程构建未完成。验证：`cargo test --lib` 20 通过 + 2 ignored；`cargo clippy --all-targets -- -D warnings`、`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 通过。
+
+**W7-04 实施记录（2026-12-06）**：新增 ignored `hash_tests::hashes_1gb_and_cancels_midflight`，用 sparse 1GiB 文件（物理占用 0B）做 release 验证：MD5/SHA-1/SHA-256 全量计算 13.20s，SHA-256 `49bc20df15e412a64472421e13fe86ff1c5165e18b2afccf160d4dc19fe68a14` 与 `shasum -a 256` 完全一致；第二轮在进度达到 64MB 时写入取消标记，返回 `HASH_CANCELLED`。新增 `hash_tests::handles_unicode_space_and_long_paths`，覆盖中文目录/文件名、空格与超过 200 字符的嵌套路径；文件信息页路径已是 `break-all`，进度/取消通过 `spawn_blocking` + `hash-progress` 事件不阻塞 UI。验证：`cargo test --lib` 21 通过 + 3 ignored；`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check`、`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 通过。
 
 **发布 Gate**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归通过；零 P0 缺陷。
 
@@ -211,7 +213,7 @@
 | W7-01 | 20 个真实 APK 回归：package/version/SDK/permissions 对比 `aapt2`，签名 SHA-1/SHA-256 对比 `apksigner` | 已完成 2026-12-06：20/20 零差异；未签名/篡改/损坏由 6 个 fixtures 覆盖 |
 | W7-02 | Windows 安装包构建/启动冒烟，macOS 安装包复验 | 已完成 2026-12-06：CI 两平台安装+启动冒烟通过；核心流程由手工矩阵覆盖 |
 | W7-03 | 将导出的 iOS/Android 图标包导入 Xcode/Android Studio 样例工程 | 已完成 2026-12-06（iOS 按 actool 资源级验收）：Android 样例构建通过；iOS actool 零资源告警、全部无 alpha；完整 Xcode 工程因 runtime/磁盘限制经用户确认豁免 |
-| W7-04 | 1GB 文件哈希与取消、长路径/中文路径/空格路径 | 不卡 UI；哈希与系统工具一致；取消可恢复 |
+| W7-04 | 1GB 文件哈希与取消、长路径/中文路径/空格路径 | 已完成 2026-12-06：1GiB release 13.20s，SHA-256 与 `shasum` 一致；64MB 处取消成功；中文/空格/长路径测试通过 |
 | W7-05 | 错误码/Toast 收口、后端错误文案本地化、中英文人工走查 | 错误可读；无硬编码中文；无 `pages.` 裸键 |
 | W7-06 | 版本号、README 已知限制、发布说明、tag | 产物、版本与说明一致 |
 
