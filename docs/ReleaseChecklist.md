@@ -22,7 +22,7 @@
 - [ ] Unsigned / tampered APK rejected
 - [ ] Chinese / English switch + restart
 - [ ] Long path / Chinese path / space path
-- [ ] Icon pack imports into Android Studio and Xcode without warnings
+- [x] Icon pack imports into Android Studio and Xcode without warnings（Android 样例构建通过；iOS actool 资源校验通过，完整工程经用户确认豁免）
 - [ ] No network requests during a full session
 
 ## Regression

@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W7-02 完成，**开发完成度约 95%，发布验收完成度约 92%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；发布 Gate 仍缺两平台核心流程手工矩阵、图标包实机导入与错误码本地化。
+- 截至 W7-03，**开发完成度约 95%，发布验收完成度约 94%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；Android 图标包样例工程构建通过，iOS 图标集 actool 资源校验通过（用户 2026-12-06 接受资源级验收，完整 Xcode 工程因 iOS 26.5 runtime/磁盘空间不再作为 Gate）。发布 Gate 仍缺两平台核心流程手工矩阵与错误码本地化。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -83,7 +83,7 @@
 | M2-02 | FR-05 | 密码生成 | 长度/字符集/排除易混；严格保证每类至少一个；无偏洗牌；强度展示；批量复制 | 100% | 1 | 长度精确；字符集合规；10k 抽样分布合理 |
 | M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 95% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
 | M3-02 | FR-07 | 图片圆角 | 单图；像素/百分比圆角；圆形；透明或指定背景色；抗锯齿；PNG alpha 保留 | 95% | 1 | 四角平滑；圆形无锯齿；JPEG 背景正确 |
-| M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 90% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；可直接入工程 |
+| M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 95% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；Android 样例构建通过，iOS actool 资源校验通过 |
 | M4-01 | 非功能 | 测试、CI、打包 | Rust 单测/集成 fixtures；Vitest 组件测试；Playwright mockIPC E2E；macOS+Windows 打包；CI 矩阵 | 90%；CI/测试/macOS+Windows 安装冒烟完成，手工矩阵待补 | 3 | CI 全绿；两平台安装包可启动；性能达标 |
 
 功能实现合计约 **27 人日**；加上测试、联调、打包与缓冲约 5.5 人日，总计约 **32.5 人日**。按单人 5 天/周约 **6.5 周**，排期 **7 周**（含 2.5 天缓冲）。
@@ -194,6 +194,10 @@
 
 **W7-02 实施记录（2026-12-06）**：CI `bundle` job 增加安装器冒烟步骤。macOS：`hdiutil verify` 校验 DMG、挂载并复制 `.app`、直接启动可执行文件，8 秒后确认进程仍存活；Windows：NSIS 静默安装（`/S`），在 `%LOCALAPPDATA%\Release Assistant` 等目录定位主程序，启动 10 秒后确认进程未退出，再结束进程。本机重新执行 `pnpm tauri build`，macOS `.app` 20.97 MiB、`.dmg` 6.80 MiB，DMG 挂载+启动冒烟通过。临时 tag `v0.1.0-w7.2` 触发 CI run `47541199997`，6 个 job 全部成功，其中 macOS bundle 第 9 步、Windows bundle 第 10 步均为 `success`；Windows 产物同时包含 `msi/Release Assistant_0.1.0_x64_en-US.msi`（7,024,640 B）与 `nsis/Release Assistant_0.1.0_x64-setup.exe`（4,722,146 B）。冒烟通过后已删除临时 tag。**边界**：CI 只验证安装后可启动，不替代两平台核心流程手工矩阵；Windows 上未验证文件选择、解析、导出等交互。
 
+**W7-03 实施记录（2026-12-06）**：**验收口径**：用户于 2026-12-06 明确接受 iOS 按 `actool` 资源级验收；完整 Xcode 工程构建需安装 iOS 26.5 runtime，因本机磁盘空间不足不再作为发布 Gate。
+
+新增 `src-tauri/examples/icon_pack.rs` 复用图标包生成。验收发现并修复两个真实缺陷：① iOS 全部 PNG 带 alpha 通道（即使像素不透明），被 App Store 视为无效；新增 `write_png_rgb`/`push_ios_file`，iOS 改为 RGB PNG，17 个图标全部 `hasAlpha: no`。② `Contents.json` 含 iOS 10+ 不适用 的 iPad `76x76@1x`，Xcode 报 "Inapplicable Content"；已移除，保留 17 个有效条目。Android：AGP 9.3.3 + Gradle 9.5 最小样例复制 `android/res`，`:app:assembleDebug` 成功（4m38s，33 tasks，无 warning），APK 995K；`aapt2` 确认所有 `application-icon-*` 指向 `mipmap-anydpi-v26/ic_launcher.xml`，5 组密度 48/72/96/144/192、adaptive foreground 108/162/216/324/432、drawable 432、商店 512 尺寸全部核对。iOS：`actool` 编译无尺寸/alpha/`Contents.json`/adaptive 告警，但本机 Xcode 26.5 只有 iOS 18.3 runtime（22D8075），与 26.5 SDK（23F73）不匹配，`xcodebuild` 报 "iOS 26.5 is not installed"，完整 Xcode 工程构建未完成。验证：`cargo test --lib` 20 通过 + 2 ignored；`cargo clippy --all-targets -- -D warnings`、`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 通过。
+
 **发布 Gate**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归通过；零 P0 缺陷。
 
 ### 第 7 周：发布缓冲（2.5 天）
@@ -206,7 +210,7 @@
 |---|---|---|
 | W7-01 | 20 个真实 APK 回归：package/version/SDK/permissions 对比 `aapt2`，签名 SHA-1/SHA-256 对比 `apksigner` | 已完成 2026-12-06：20/20 零差异；未签名/篡改/损坏由 6 个 fixtures 覆盖 |
 | W7-02 | Windows 安装包构建/启动冒烟，macOS 安装包复验 | 已完成 2026-12-06：CI 两平台安装+启动冒烟通过；核心流程由手工矩阵覆盖 |
-| W7-03 | 将导出的 iOS/Android 图标包导入 Xcode/Android Studio 样例工程 | 无尺寸、alpha、`Contents.json`、adaptive XML 警告 |
+| W7-03 | 将导出的 iOS/Android 图标包导入 Xcode/Android Studio 样例工程 | 已完成 2026-12-06（iOS 按 actool 资源级验收）：Android 样例构建通过；iOS actool 零资源告警、全部无 alpha；完整 Xcode 工程因 runtime/磁盘限制经用户确认豁免 |
 | W7-04 | 1GB 文件哈希与取消、长路径/中文路径/空格路径 | 不卡 UI；哈希与系统工具一致；取消可恢复 |
 | W7-05 | 错误码/Toast 收口、后端错误文案本地化、中英文人工走查 | 错误可读；无硬编码中文；无 `pages.` 裸键 |
 | W7-06 | 版本号、README 已知限制、发布说明、tag | 产物、版本与说明一致 |

@@ -236,6 +236,56 @@ fn write_png(path: &Path, img: &DynamicImage) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+fn write_png_rgb(path: &Path, img: &DynamicImage) -> Result<Vec<u8>, String> {
+    let rgb = img.to_rgb8();
+    let mut bytes = Vec::new();
+    PngEncoder::new_with_quality(
+        &mut Cursor::new(&mut bytes),
+        PNG_FAST,
+        image::codecs::png::FilterType::Adaptive,
+    )
+    .write_image(
+        rgb.as_raw(),
+        rgb.width(),
+        rgb.height(),
+        image::ExtendedColorType::Rgb8,
+    )
+    .map_err(|e| format!("PNG 编码失败: {e}"))?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("创建目录失败 {}: {e}", parent.display()))?;
+    }
+    fs::write(path, &bytes).map_err(|e| format!("写入失败 {}: {e}", path.display()))?;
+    Ok(bytes)
+}
+
+fn push_ios_file(
+    files: &mut Vec<IconFile>,
+    dir: &Path,
+    relative: &str,
+    label: &str,
+    size: u32,
+    img: &DynamicImage,
+    preview: bool,
+) -> Result<(), String> {
+    let path = dir.join(relative);
+    let bytes = write_png_rgb(&path, img)?;
+    files.push(IconFile {
+        path: path.to_string_lossy().into_owned(),
+        label: label.to_string(),
+        size,
+        url: if preview {
+            Some(format!(
+                "data:image/png;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(bytes)
+            ))
+        } else {
+            None
+        },
+    });
+    Ok(())
+}
+
 pub fn resize(
     image_base64: &str,
     target_width: u32,
@@ -392,7 +442,6 @@ fn ios_specs() -> Vec<(&'static str, u32, &'static str, &'static str, &'static s
         ("Icon-29-ipad@2x.png", 58, "29x29", "2x", "ipad"),
         ("Icon-40-ipad@1x.png", 40, "40x40", "1x", "ipad"),
         ("Icon-40-ipad@2x.png", 80, "40x40", "2x", "ipad"),
-        ("Icon-76@1x.png", 76, "76x76", "1x", "ipad"),
         ("Icon-76@2x.png", 152, "76x76", "2x", "ipad"),
         ("Icon-83.5@2x.png", 167, "83.5x83.5", "2x", "ipad"),
         ("Icon-1024.png", 1024, "1024x1024", "1x", "ios-marketing"),
@@ -410,7 +459,7 @@ fn write_ios(
     let mut images = Vec::new();
     for (name, size, logical, scale, idiom) in ios_specs() {
         let img = render(source, size, 0, 0, Some(background));
-        push_file(
+        push_ios_file(
             files,
             &appicon,
             name,
@@ -712,6 +761,18 @@ mod tests {
             fs::read_to_string(dir.join("ios/AppIcon.appiconset/Contents.json")).unwrap();
         assert!(contents.contains("ios-marketing"));
         assert!(contents.contains("ipad"));
+        assert!(!contents.contains("Icon-76@1x.png"));
+        for entry in fs::read_dir(dir.join("ios/AppIcon.appiconset")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|value| value.to_str()) == Some("png") {
+                let icon = image::open(&path).unwrap();
+                assert!(
+                    !icon.color().has_alpha(),
+                    "{} has an alpha channel",
+                    path.display()
+                );
+            }
+        }
         assert!(dir
             .join("android/res/mipmap-anydpi-v26/ic_launcher.xml")
             .exists());

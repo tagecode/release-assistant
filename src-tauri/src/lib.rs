@@ -12,7 +12,7 @@ use uuid::Uuid;
 use zip::ZipArchive;
 
 pub mod apk;
-mod images;
+pub mod images;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FileInfo {
