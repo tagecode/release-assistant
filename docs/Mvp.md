@@ -12,7 +12,7 @@
 
 - **MVP 不是把 PRD M1 全部做完**。PRD M1 的 9 项能力中，APK 解析、签名校验、图标生成、国际化都需要重写或从零建设；按当前单人节奏，完整 M1 约 8 周。
 - **建议的 MVP 基线为 7 周 / 约 32.5 人日**（功能实现 27 人日 + 测试/联调/打包/缓冲 5.5 人日）：APK（不含 AAB）+ v2/v3 真实验签 + 中英双语 + iOS/Android 图标包 + 现有工具补齐。AAB、v1/v4 验签、批量图片处理放到 1.1。
-- 截至 W7-01 完成，**开发完成度约 95%，发布验收完成度约 90%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过；发布 Gate 仍缺 Windows 安装冒烟、两平台手工矩阵、图标包实机导入与错误码本地化。
+- 截至 W7-02 完成，**开发完成度约 95%，发布验收完成度约 92%**：W1–W6 代码与自动化已完成，20 个真实 APK 回归 20/20 通过，macOS/Windows 安装包均已在 CI 完成安装/启动冒烟；发布 Gate 仍缺两平台核心流程手工矩阵、图标包实机导入与错误码本地化。
 - **4 个决策已于 2026-12-05 确认**：D1A（7 周可发布版）、D2 不进 AAB、D3 macOS+Windows、D4 删除登录/注册/模板页。
 
 ## 1. MVP 定义
@@ -84,7 +84,7 @@
 | M3-01 | FR-06 | 图片尺寸 | 单图；iOS/Android/商店预设；自定义；fit/fill/stretch；PNG/JPEG/WebP；质量；输出到文件 | 95% | 1.5 | 输出尺寸精确；三种模式正确；JPEG 质量生效 |
 | M3-02 | FR-07 | 图片圆角 | 单图；像素/百分比圆角；圆形；透明或指定背景色；抗锯齿；PNG alpha 保留 | 95% | 1 | 四角平滑；圆形无锯齿；JPEG 背景正确 |
 | M3-03 | FR-08 | 图标生成器 | iOS 1024（无 alpha）+ `AppIcon.appiconset`；Android legacy mipmap + adaptive（foreground/background/monochrome）+ 512 商店图；目录/ZIP 导出 | 90% | 3.5 | 解压后目录/尺寸/XML/`Contents.json` 正确；可直接入工程 |
-| M4-01 | 非功能 | 测试、CI、打包 | Rust 单测/集成 fixtures；Vitest 组件测试；Playwright mockIPC E2E；macOS+Windows 打包；CI 矩阵 | 80%；CI/测试/macOS 打包完成，Windows 冒烟与手工矩阵待补 | 3 | CI 全绿；两平台安装包可启动；性能达标 |
+| M4-01 | 非功能 | 测试、CI、打包 | Rust 单测/集成 fixtures；Vitest 组件测试；Playwright mockIPC E2E；macOS+Windows 打包；CI 矩阵 | 90%；CI/测试/macOS+Windows 安装冒烟完成，手工矩阵待补 | 3 | CI 全绿；两平台安装包可启动；性能达标 |
 
 功能实现合计约 **27 人日**；加上测试、联调、打包与缓冲约 5.5 人日，总计约 **32.5 人日**。按单人 5 天/周约 **6.5 周**，排期 **7 周**（含 2.5 天缓冲）。
 
@@ -190,7 +190,9 @@
 
 **W6 实施记录（2026-12-05）**：W6-01/02/03/04 完成。CI 补齐四类 job：`frontend`（typecheck/Vitest/build）、`rust`（fmt + `clippy -D warnings` + test）、`oracle`（Android build-tools 校验 fixtures）、`e2e`（Playwright）；新增 tag/workflow_dispatch 触发的 `bundle` matrix（macOS/Windows，上传未签名产物），并修复 6 个既有 clippy 警告。新增 `scripts/make-fixtures.sh` 生成 signed-v2/signed-v3/unsigned/tampered/corrupted/adaptive-icon 六个自建 APK（无第三方内容），`tests/fixtures/apk/README.md` 记录来源/许可/预期字段；Rust fixture 测试覆盖 manifest/resources/v2/v3/拒绝路径。新增 `scripts/verify-fixtures.sh`，CI `oracle` 用 `aapt2 dump badging` + `apksigner verify -v` 交叉验证。性能：新增 ignored `hashes_100mb_under_5s`，本机 release 实测 0.89s（100MB，MD5+SHA-1+SHA-256）；ZIP 路径穿越/压缩比限制已有测试。Playwright 新增 mockIPC 文件信息、包解析、签名三条关键路径，共 10 条。打包：`pnpm tauri build` 本机成功，macOS `.app` 21.00 MiB、`.dmg` 6.81 MiB；`tauri.conf.json` 改用 `pnpm` hooks，identifier 改为 `com.releaseassistant.desktop`。验证：`cargo test --lib` 19 通过 + 1 ignored；`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`pnpm typecheck`、`pnpm test` 13、`pnpm build`、Playwright 10 通过。**Gate 缺口**：Windows 安装包未在本机构建/冒烟；20 个真实 APK 回归、两平台手工矩阵、Xcode/Android Studio 图标导入未执行；后端错误文案仍为中文。
 
-**W7-01 实施记录（2026-12-06）**：新增 `src-tauri/examples/inspect_apk.rs` 与 `scripts/regression-apks.py`，通过公开的 `inspect_apk_report` 输出不含图标 base64 的 JSON，逐包对比 `aapt2 dump badging` 的 package/version/SDK/label/权限/架构，以及 `apksigner verify --print-certs` 的 v1/v2/v3/v3.1/v4 与证书 SHA-1/SHA-256；支持 `--min-samples` 强制样本数。真实样本为 18 个 F-Droid 开源 APK + 2 个本机应用 APK（共 432MB，因体积与许可证不提交，脚本可复现）。首轮 7/20 通过，定位并修复两个解析缺陷：① `rusty_axml::get_requested_permissions` 只读 `uses-permission`，漏掉 `uses-permission-sdk-23`（F-Droid 的 `ACCESS_COARSE_LOCATION`）；② 未补 `WRITE_EXTERNAL_STORAGE` 隐含的 `READ_EXTERNAL_STORAGE`，导致 13 个包与 aapt2 不一致。另将 `extract_app_icon` 的调试输出从 stdout 改为 stderr，避免污染 CLI JSON。复跑 20/20 全部一致。验证：`cargo test --lib` 20 通过 + 2 ignored；`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 保持通过。**剩余**：Windows 安装冒烟、图标包实机导入、1GB/异常路径、错误码本地化仍待 W7 其余项。
+**W7-01 实施记录（2026-12-06）**：新增 `src-tauri/examples/inspect_apk.rs` 与 `scripts/regression-apks.py`，通过公开的 `inspect_apk_report` 输出不含图标 base64 的 JSON，逐包对比 `aapt2 dump badging` 的 package/version/SDK/label/权限/架构，以及 `apksigner verify --print-certs` 的 v1/v2/v3/v3.1/v4 与证书 SHA-1/SHA-256；支持 `--min-samples` 强制样本数。真实样本为 18 个 F-Droid 开源 APK + 2 个本机应用 APK（共 432MB，因体积与许可证不提交，脚本可复现）。首轮 7/20 通过，定位并修复两个解析缺陷：① `rusty_axml::get_requested_permissions` 只读 `uses-permission`，漏掉 `uses-permission-sdk-23`（F-Droid 的 `ACCESS_COARSE_LOCATION`）；② 未补 `WRITE_EXTERNAL_STORAGE` 隐含的 `READ_EXTERNAL_STORAGE`，导致 13 个包与 aapt2 不一致。另将 `extract_app_icon` 的调试输出从 stdout 改为 stderr，避免污染 CLI JSON。复跑 20/20 全部一致。验证：`cargo test --lib` 20 通过 + 2 ignored；`pnpm typecheck`、`pnpm test`（13）、`pnpm build` 保持通过。**剩余**：图标包实机导入、1GB/异常路径、错误码本地化、两平台核心流程手工矩阵仍待 W7 其余项。
+
+**W7-02 实施记录（2026-12-06）**：CI `bundle` job 增加安装器冒烟步骤。macOS：`hdiutil verify` 校验 DMG、挂载并复制 `.app`、直接启动可执行文件，8 秒后确认进程仍存活；Windows：NSIS 静默安装（`/S`），在 `%LOCALAPPDATA%\Release Assistant` 等目录定位主程序，启动 10 秒后确认进程未退出，再结束进程。本机重新执行 `pnpm tauri build`，macOS `.app` 20.97 MiB、`.dmg` 6.80 MiB，DMG 挂载+启动冒烟通过。临时 tag `v0.1.0-w7.2` 触发 CI run `47541199997`，6 个 job 全部成功，其中 macOS bundle 第 9 步、Windows bundle 第 10 步均为 `success`；Windows 产物同时包含 `msi/Release Assistant_0.1.0_x64_en-US.msi`（7,024,640 B）与 `nsis/Release Assistant_0.1.0_x64-setup.exe`（4,722,146 B）。冒烟通过后已删除临时 tag。**边界**：CI 只验证安装后可启动，不替代两平台核心流程手工矩阵；Windows 上未验证文件选择、解析、导出等交互。
 
 **发布 Gate**：CI 全绿；两平台安装包可启动；20 个真实 APK 回归通过；零 P0 缺陷。
 
@@ -203,7 +205,7 @@
 | 编号 | 任务 | 通过标准 |
 |---|---|---|
 | W7-01 | 20 个真实 APK 回归：package/version/SDK/permissions 对比 `aapt2`，签名 SHA-1/SHA-256 对比 `apksigner` | 已完成 2026-12-06：20/20 零差异；未签名/篡改/损坏由 6 个 fixtures 覆盖 |
-| W7-02 | Windows 安装包构建/启动冒烟，macOS 安装包复验 | 两平台可安装、启动，核心流程通过 |
+| W7-02 | Windows 安装包构建/启动冒烟，macOS 安装包复验 | 已完成 2026-12-06：CI 两平台安装+启动冒烟通过；核心流程由手工矩阵覆盖 |
 | W7-03 | 将导出的 iOS/Android 图标包导入 Xcode/Android Studio 样例工程 | 无尺寸、alpha、`Contents.json`、adaptive XML 警告 |
 | W7-04 | 1GB 文件哈希与取消、长路径/中文路径/空格路径 | 不卡 UI；哈希与系统工具一致；取消可恢复 |
 | W7-05 | 错误码/Toast 收口、后端错误文案本地化、中英文人工走查 | 错误可读；无硬编码中文；无 `pages.` 裸键 |

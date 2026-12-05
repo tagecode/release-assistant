@@ -98,7 +98,7 @@ pnpm tauri build
 - macOS 首次打开需右键「打开」，或在「系统设置 → 隐私与安全性」中允许
 - Windows SmartScreen 会提示未知发布者，需「更多信息 → 仍要运行」
 
-CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Windows 未签名产物。
+CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Windows 未签名产物，并执行安装/启动冒烟（macOS 挂载 DMG 启动 8 秒；Windows 静默安装后启动 10 秒）。
 
 ## 已知限制
 
@@ -106,10 +106,10 @@ CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Wi
 - v4 签名只检测 `.idsig` 存在，不做流式校验
 - XAPK 为兼容保留路径，不作为 MVP 主验收
 - 不批量处理多文件 / 多图；1.1 再扩展
-- 后端错误字符串仍为中文，前端错误码本地化在 W6/W7 收口
+- 后端错误字符串仍为中文，前端错误码本地化在 W7 收口
 - Linux 仅 CI 编译，未做真机冒烟
 - 未在 Xcode / Android Studio 样例工程中做图标包导入验收
-- Windows 安装包冒烟、两平台手工验收、图标包实机导入仍待发布前完成
+- 两平台核心流程手工矩阵、图标包实机导入仍待发布前完成
 
 ## 目录
 
