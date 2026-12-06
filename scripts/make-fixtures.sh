@@ -18,6 +18,7 @@ APKSIGNER="$BUILD_TOOLS/apksigner"
 OUT="$ROOT/tests/fixtures/apk"
 WORK="$(mktemp -d)"
 KS="$WORK/fixture.keystore"
+EXPIRED_KS="$WORK/expired.keystore"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
 
@@ -25,6 +26,13 @@ keytool -genkeypair -keystore "$KS" -storetype PKCS12 \
   -storepass android -keypass android -alias fixture \
   -keyalg RSA -keysize 2048 -validity 10000 \
   -dname "CN=Fixture, O=Release Assistant, C=US" >/dev/null
+
+# Certificate deliberately expired in 2020, for the "expired cert" regression.
+keytool -genkeypair -keystore "$EXPIRED_KS" -storetype PKCS12 \
+  -storepass android -keypass android -alias expired \
+  -keyalg RSA -keysize 2048 -validity 1 \
+  -startdate "2020/01/01 00:00:00" \
+  -dname "CN=Expired Fixture, O=Release Assistant, C=US" >/dev/null
 
 # 1x1 transparent PNG; enough for aapt2 to package an icon resource.
 python3 - "$WORK/icon.png" <<'PY'
@@ -91,6 +99,11 @@ sign "$WORK/base.apk" "$OUT/signed-v3.apk" \
   --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true
 sign "$WORK/base.apk" "$OUT/adaptive-icon.apk" \
   --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false
+
+"$APKSIGNER" sign --ks "$EXPIRED_KS" --ks-pass pass:android --key-pass pass:android \
+  --ks-key-alias expired --v1-signing-enabled false --v2-signing-enabled true \
+  --v3-signing-enabled false --v4-signing-enabled false \
+  --out "$OUT/expired.apk" "$WORK/base.apk"
 
 cp "$OUT/signed-v2.apk" "$OUT/tampered.apk"
 printf 'not part of the signed archive\n' > "$WORK/payload.txt"

@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Copy,
   Bug,
+  AlertTriangle,
 } from "lucide-react";
 
 interface SchemeInfo {
@@ -39,6 +40,8 @@ interface CertificateInfo {
   sha1: string;
   sha256: string;
   is_debug: boolean;
+  expired: boolean;
+  not_yet_valid: boolean;
 }
 
 interface ApkSignatureResult {
@@ -112,6 +115,9 @@ export function ApkSignaturePage() {
   };
 
   const debugCert = result?.certificates.some((cert) => cert.is_debug);
+  const expiredCert = result?.certificates.some(
+    (cert) => cert.expired || cert.not_yet_valid,
+  );
   const warnings = result?.warnings ?? [];
   const visibleWarnings = showAllWarnings
     ? warnings
@@ -280,6 +286,22 @@ export function ApkSignaturePage() {
                     </div>
                   )}
 
+                  {expiredCert && (
+                    <div className="rounded-lg border border-orange-500/50 bg-orange-500/10 p-4">
+                      <div className="flex items-start gap-3">
+                        <AlertTriangle className="mt-0.5 h-5 w-5 text-orange-600" />
+                        <div>
+                          <div className="font-medium text-orange-700">
+                            {t("pages.signature.certExpired")}
+                          </div>
+                          <div className="mt-1 text-sm text-orange-700/80">
+                            {t("pages.signature.certExpiredDesc")}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="rounded-lg border bg-card p-4">
                       <div className="text-sm text-muted-foreground">{t("pages.signature.fileName")}</div>
@@ -371,6 +393,16 @@ export function ApkSignaturePage() {
                                 <dt className="text-muted-foreground">{t("pages.signature.validity")}</dt>
                                 <dd className="text-xs">
                                   {t("pages.signature.validityRange", { from: certificate.valid_from, to: certificate.valid_to })}
+                                  {certificate.expired && (
+                                    <span className="ml-2 rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] text-orange-700">
+                                      {t("pages.signature.certExpiredBadge")}
+                                    </span>
+                                  )}
+                                  {certificate.not_yet_valid && (
+                                    <span className="ml-2 rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] text-orange-700">
+                                      {t("pages.signature.certNotYetValidBadge")}
+                                    </span>
+                                  )}
                                 </dd>
                               </div>
                               <div>

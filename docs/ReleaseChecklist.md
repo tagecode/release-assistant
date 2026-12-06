@@ -19,7 +19,8 @@
 - [ ] Windows 10/11: install `.msi` / `.exe`, launch, core flow
 - [x] 1 GB file hash + cancel（release 13.20s，SHA-256 与 shasum 一致；64MB 处取消成功）
 - [ ] 5 APK fixtures: parse, icon, architecture, signature
-- [ ] Unsigned / tampered APK rejected
+- [x] Unsigned / tampered APK rejected（自动 fixtures 测试）
+- [x] Expired certificate fixture: warning shown, signature still valid（与 apksigner 一致）
 - [ ] Chinese / English switch + restart
 - [x] Long path / Chinese path / space path（>200 字符 + 中文 + 空格测试通过）
 - [x] Icon pack imports into Android Studio and Xcode without warnings（Android 样例构建通过；iOS actool 资源校验通过，完整工程经用户确认豁免）

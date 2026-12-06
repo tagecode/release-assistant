@@ -239,7 +239,11 @@
       "v2Title": "v2 签名",
       "v3Title": "v3 签名",
       "v31Title": "v3.1 签名",
-      "v4Title": "v4 签名"
+      "v4Title": "v4 签名",
+      "certExpired": "签名证书已过期",
+      "certExpiredDesc": "APK 签名本身仍然有效；Android 不强制签名证书在安装时处于有效期内，但过期证书会影响发布管理与信任判断。",
+      "certExpiredBadge": "已过期",
+      "certNotYetValidBadge": "尚未生效"
     },
     "resize": {
       "title": "图片尺寸调整",

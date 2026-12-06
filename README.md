@@ -69,7 +69,7 @@ cargo test --release --lib hash_tests::hashes_100mb_under_5s -- --ignored --noca
 ./scripts/verify-fixtures.sh
 ```
 
-`make-fixtures.sh` 使用 `aapt2` 打包、`apksigner` 生成 v2/v3、未签名、篡改、截断和 adaptive-icon 样例；`verify-fixtures.sh` 用 `aapt2 dump badging` 与 `apksigner verify` 核对。CI 的 `oracle` job 会安装 build-tools 并执行同一脚本。
+`make-fixtures.sh` 使用 `aapt2` 打包、`apksigner` 生成 v2/v3、未签名、篡改、截断、adaptive-icon 和过期证书样例；`verify-fixtures.sh` 用 `aapt2 dump badging` 与 `apksigner verify` 核对。CI 的 `oracle` job 会安装 build-tools 并执行同一脚本。
 
 ## 真实 APK 回归
 
@@ -104,6 +104,7 @@ CI 的 `bundle` job 只在 `workflow_dispatch` 或 `v*` tag 时构建 macOS / Wi
 
 - 不解析 AAB；AAB 多模块支持在 1.1 范围
 - v4 签名只检测 `.idsig` 存在，不做流式校验
+- 过期签名证书会显示警告，但签名仍判有效：与 `apksigner`/Android 安装行为一致
 - XAPK 为兼容保留路径，不作为 MVP 主验收
 - 不批量处理多文件 / 多图；1.1 再扩展
 - 后端技术错误详情仍为中文，仅用于诊断；界面按错误码显示中英文文案

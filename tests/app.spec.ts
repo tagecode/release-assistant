@@ -138,6 +138,8 @@ async function installTauriMock(page: import("@playwright/test").Page) {
                   sha256:
                     "2222222222222222222222222222222222222222222222222222222222222222",
                   is_debug: false,
+                  expired: true,
+                  not_yet_valid: false,
                 },
               ],
               warnings: [],
@@ -206,5 +208,6 @@ test("verifies a signature through the mocked Tauri IPC", async ({ page }) => {
   await page.getByRole("button", { name: "Choose APK" }).click();
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByText("Signature valid")).toBeVisible();
+  await expect(page.getByText("Signing certificate has expired")).toBeVisible();
   await expect(page.getByText("SHA256withRSA")).toBeVisible();
 });

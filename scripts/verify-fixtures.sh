@@ -17,7 +17,7 @@ grep -q "minSdkVersion:'24'" <<<"$badging"
 grep -q "targetSdkVersion:'36'" <<<"$badging"
 grep -q "application-label:'Fixture App'" <<<"$badging"
 
-for pair in "signed-v2.apk v2" "signed-v3.apk v3"; do
+for pair in "signed-v2.apk v2" "signed-v3.apk v3" "expired.apk v2"; do
   set -- $pair
   report="$("$APKSIGNER" verify -v "$FIXTURES/$1")"
   grep -q "Verified using $2 scheme" <<<"$report"

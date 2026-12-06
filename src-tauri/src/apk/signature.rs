@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::path::Path;
+use std::time::SystemTime;
 
 use apksig::apk_verifier::Builder;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,8 @@ pub struct CertificateInfo {
     pub sha1: String,
     pub sha256: String,
     pub is_debug: bool,
+    pub expired: bool,
+    pub not_yet_valid: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -134,6 +137,9 @@ pub fn verify(path: &Path) -> Result<SignatureReport, String> {
         match Certificate::from_der(der) {
             Ok(certificate) => {
                 let tbs = &certificate.tbs_certificate;
+                let now = SystemTime::now();
+                let not_before = tbs.validity.not_before.to_system_time();
+                let not_after = tbs.validity.not_after.to_system_time();
                 certificates.push(CertificateInfo {
                     subject: tbs.subject.to_string(),
                     issuer: tbs.issuer.to_string(),
@@ -145,6 +151,8 @@ pub fn verify(path: &Path) -> Result<SignatureReport, String> {
                     sha1: hex::encode(Sha1::digest(der)),
                     sha256: hex::encode(Sha256::digest(der)),
                     is_debug: tbs.subject.to_string().contains("CN=Android Debug"),
+                    expired: not_after < now,
+                    not_yet_valid: not_before > now,
                 });
             }
             Err(e) => warnings.push(format!("证书解析失败: {e}")),

@@ -1,14 +1,16 @@
 # APK fixtures
 
 These APKs are generated from scratch by `scripts/make-fixtures.sh`; they contain no third-party
-app content. The signing key is a throwaway PKCS#12 key created in a temp directory
-(`CN=Fixture, O=Release Assistant, C=US`) and is not committed.
+app content. The signing keys are throwaway PKCS#12 keys created in a temp directory
+(`CN=Fixture, O=Release Assistant, C=US`, plus `CN=Expired Fixture` with a 2020 expiry)
+and are not committed.
 
 | File | Purpose | Signature |
 |---|---|---|
 | `signed-v2.apk` | v2 verification, manifest/resources | v2 only |
 | `signed-v3.apk` | v3 verification | v3 only |
 | `adaptive-icon.apk` | adaptive icon XML foreground | v2 only |
+| `expired.apk` | expired certificate detection (signature remains valid) | v2 only, cert expired 2020 |
 | `unsigned.apk` | unsigned rejection | none |
 | `tampered.apk` | added ZIP entry after signing | invalidated v2 |
 | `corrupted.apk` | truncated ZIP | malformed |

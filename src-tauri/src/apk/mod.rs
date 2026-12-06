@@ -78,6 +78,21 @@ mod fixture_tests {
     }
 
     #[test]
+    fn flags_expired_certificate_without_rejecting_the_signature() {
+        let report = signature::verify(&fixture("expired.apk")).expect("expired fixture verifies");
+        assert!(
+            report.verified,
+            "APK signature itself is still cryptographically valid"
+        );
+        let certificate = report.certificates.first().expect("certificate present");
+        assert!(
+            certificate.expired,
+            "certificate should be detected as expired"
+        );
+        assert!(!certificate.not_yet_valid);
+    }
+
+    #[test]
     fn rejects_unsigned_tampered_and_corrupted_fixtures() {
         for name in ["unsigned.apk", "tampered.apk"] {
             if let Ok(report) = signature::verify(&fixture(name)) {

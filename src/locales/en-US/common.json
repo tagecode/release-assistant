@@ -239,7 +239,11 @@
       "v2Title": "v2 signature",
       "v3Title": "v3 signature",
       "v31Title": "v3.1 signature",
-      "v4Title": "v4 signature"
+      "v4Title": "v4 signature",
+      "certExpired": "Signing certificate has expired",
+      "certExpiredDesc": "The APK signature is still cryptographically valid. Android does not require the signing certificate to be within its validity period at install time, but an expired certificate affects release management and trust decisions.",
+      "certExpiredBadge": "Expired",
+      "certNotYetValidBadge": "Not yet valid"
     },
     "resize": {
       "title": "Image resize",
